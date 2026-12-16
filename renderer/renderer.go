@@ -302,6 +302,9 @@ func pushBumpmap(shader *adapter.Shader, mat *cache.GpuMaterial) {
 
 // renderDisplacements draws the displacements in clusters that camera sees, all of a material's at once
 func (s *Renderer) renderDisplacements(camera *graphics.Camera, clusters []*vis.ClusterLeaf) {
+	if s.gpuScene.GpuDisplacementMesh == nil {
+		return
+	}
 	s.displacements.collect(clusters, graphics.FrustumFromCamera(camera))
 
 	// Every displacement is in the displacement mesh, and both displacement shaders read the lightmap from the same

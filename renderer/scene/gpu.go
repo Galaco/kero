@@ -164,7 +164,10 @@ func GpuSceneFromFrameworkScene(frameworkScene *scene.StaticScene, fs fileSystem
 	s.GpuMesh = adapter.UploadMesh(frameworkScene.BspMesh)
 
 	console.PrintString(console.LevelInfo, "Submitting displacement geometry to GPU...")
-	s.GpuDisplacementMesh = adapter.UploadMesh(frameworkScene.DisplacementBspMesh)
+	// Maps without displacements have an empty displacement mesh; uploading it would panic in gl.Ptr
+	if frameworkScene.DisplacementBspMesh != nil && len(frameworkScene.DisplacementBspMesh.Vertices()) > 0 {
+		s.GpuDisplacementMesh = adapter.UploadMesh(frameworkScene.DisplacementBspMesh)
+	}
 
 	// Cleanup unneeded raw data
 	for _, tex := range frameworkScene.TexCache.All() {
