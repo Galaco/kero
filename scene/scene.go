@@ -86,7 +86,15 @@ func (s *Scene) Update(dt float64) {
 
 			// Success - create static scene and dispatch events on main thread
 			console.PrintString(console.LevelInfo, "Generating Static World...")
-			s.dataScene = scene2.LoadStaticSceneFromBsp(s.fileSystem, result.level, result.ents)
+			dataScene, err := scene2.LoadStaticSceneFromBsp(s.fileSystem, result.level, result.ents)
+			if err != nil {
+				console.PrintString(console.LevelError, err.Error())
+				event.DispatchTyped(s.eventBus, messages.LoadingLevelProgressEvent{
+					State: messages.LoadingProgressStateError,
+				})
+				return
+			}
+			s.dataScene = dataScene
 			s.sceneManager.SetCurrentScene(s.dataScene)
 			console.PrintString(console.LevelInfo, "Complete!")
 

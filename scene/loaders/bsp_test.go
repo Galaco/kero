@@ -1,16 +1,11 @@
 package loader
 
 import (
+	"github.com/galaco/bsp/lumps"
 	"math"
 	"reflect"
 	"testing"
 
-	"github.com/galaco/bsp/lump/primitive/common"
-	"github.com/galaco/bsp/lump/primitive/dispinfo"
-	"github.com/galaco/bsp/lump/primitive/dispvert"
-	"github.com/galaco/bsp/lump/primitive/face"
-	"github.com/galaco/bsp/lump/primitive/plane"
-	"github.com/galaco/bsp/lump/primitive/texinfo"
 	"github.com/galaco/kero/framework/graphics"
 	"github.com/galaco/kero/framework/graphics/mesh"
 	"github.com/go-gl/mathgl/mgl32"
@@ -19,20 +14,20 @@ import (
 func TestGenerateDisplacementFace(t *testing.T) {
 	// A 128x64 face, raised 10 units by a power 2 displacement that starts at its second corner
 	corners := []mgl32.Vec3{{0, 0, 0}, {0, 64, 0}, {128, 64, 0}, {128, 0, 0}}
-	dispVerts := make([]dispvert.DispVert, 25)
+	dispVerts := make([]lumps.DisplacementVertex, 25)
 	for i := range dispVerts {
-		dispVerts[i] = dispvert.DispVert{Vec: mgl32.Vec3{0, 0, 1}, Dist: 10, Alpha: float32(i * 10)}
+		dispVerts[i] = lumps.DisplacementVertex{Vec: mgl32.Vec3{0, 0, 1}, Dist: 10, Alpha: float32(i * 10)}
 	}
 	structure := bspstructs{
-		planes:    []plane.Plane{{Normal: mgl32.Vec3{0, 0, 1}}},
+		planes:    []lumps.Plane{{Normal: mgl32.Vec3{0, 0, 1}}},
 		vertexes:  corners,
 		surfEdges: []int32{0, 1, 2, 3},
 		edges:     [][2]uint16{{0, 1}, {1, 2}, {2, 3}, {3, 0}},
-		texInfos:  []texinfo.TexInfo{{}},
-		dispInfos: []dispinfo.DispInfo{{StartPosition: mgl32.Vec3{0, 64, 0}, Power: 2}},
+		texInfos:  []lumps.TextureInfo{{}},
+		dispInfos: []lumps.Displacement{{StartPosition: mgl32.Vec3{0, 64, 0}, Power: 2}},
 		dispVerts: dispVerts,
 	}
-	f := &face.Face{NumEdges: 4}
+	f := &lumps.Face{NumEdges: 4}
 	m := mesh.NewMesh()
 
 	dispFace := generateDisplacementFace(f, &structure, m)
@@ -105,12 +100,12 @@ func TestLuxelToLightmap(t *testing.T) {
 }
 
 func TestBumpedLuxelsToLightmap(t *testing.T) {
-	full := common.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: 0}
-	twice := common.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: 1}
-	none := common.ColorRGBExponent32{}
+	full := lumps.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: 0}
+	twice := lumps.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: 1}
+	none := lumps.ColorRGBExponent32{}
 
 	// Light equal from every direction is stored as the face's lightmap is
-	lightmaps := bumpedLuxelsToLightmap(full, [3]common.ColorRGBExponent32{full, full, full})
+	lightmaps := bumpedLuxelsToLightmap(full, [3]lumps.ColorRGBExponent32{full, full, full})
 	for direction, lightmap := range lightmaps {
 		if lightmap != [3]uint8{128, 128, 128} {
 			t.Errorf("even light from direction %d: got %v, want the face's lightmap, 128", direction, lightmap)
@@ -118,13 +113,13 @@ func TestBumpedLuxelsToLightmap(t *testing.T) {
 	}
 
 	// Light from each direction is scaled so that its average is the face's lightmap
-	lightmaps = bumpedLuxelsToLightmap(full, [3]common.ColorRGBExponent32{twice, full, none})
+	lightmaps = bumpedLuxelsToLightmap(full, [3]lumps.ColorRGBExponent32{twice, full, none})
 	if expected := [3][3]uint8{{255, 255, 255}, {128, 128, 128}, {0, 0, 0}}; lightmaps != expected {
 		t.Errorf("light from two directions: got %v, want %v", lightmaps, expected)
 	}
 
 	// An unlit face is unlit from every direction
-	if lightmaps = bumpedLuxelsToLightmap(none, [3]common.ColorRGBExponent32{none, none, none}); lightmaps != [3][3]uint8{} {
+	if lightmaps = bumpedLuxelsToLightmap(none, [3]lumps.ColorRGBExponent32{none, none, none}); lightmaps != [3][3]uint8{} {
 		t.Errorf("unlit: got %v, want nothing", lightmaps)
 	}
 
@@ -134,12 +129,12 @@ func TestBumpedLuxelsToLightmap(t *testing.T) {
 		seed = seed*1664525 + 1013904223
 		return int(seed>>16) % n
 	}
-	luxel := func() common.ColorRGBExponent32 {
-		return common.ColorRGBExponent32{R: uint8(random(256)), G: uint8(random(256)), B: uint8(random(256)), Exponent: int8(random(4) - 3)}
+	luxel := func() lumps.ColorRGBExponent32 {
+		return lumps.ColorRGBExponent32{R: uint8(random(256)), G: uint8(random(256)), B: uint8(random(256)), Exponent: int8(random(4) - 3)}
 	}
 	for i := 0; i < 1000; i++ {
 		flat := luxel()
-		lightmaps := bumpedLuxelsToLightmap(flat, [3]common.ColorRGBExponent32{luxel(), luxel(), luxel()})
+		lightmaps := bumpedLuxelsToLightmap(flat, [3]lumps.ColorRGBExponent32{luxel(), luxel(), luxel()})
 		flatChannels := [3]uint8{flat.R, flat.G, flat.B}
 		for channel := 0; channel < 3; channel++ {
 			if lightmaps[0][channel] == 255 || lightmaps[1][channel] == 255 || lightmaps[2][channel] == 255 {
@@ -158,16 +153,16 @@ func TestBumpedLuxelsToLightmap(t *testing.T) {
 
 func TestLightmapFromFace(t *testing.T) {
 	// A 2x1 luxel face
-	f := &face.Face{Lightofs: 4 * 4, LightmapTextureSizeInLuxels: [2]int32{1, 0}}
-	full := common.ColorRGBExponent32{R: 255, G: 255, B: 255}
-	half := common.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: -1}
-	twice := common.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: 1}
-	none := common.ColorRGBExponent32{}
+	f := &lumps.Face{Lightofs: 4 * 4, LightmapTextureSizeInLuxels: [2]int32{1, 0}}
+	full := lumps.ColorRGBExponent32{R: 255, G: 255, B: 255}
+	half := lumps.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: -1}
+	twice := lumps.ColorRGBExponent32{R: 255, G: 255, B: 255, Exponent: 1}
+	none := lumps.ColorRGBExponent32{}
 	// Four samples before the face's, then its lightmap and the lightmap of each bump basis direction
-	samples := []common.ColorRGBExponent32{none, none, none, none, full, half, twice, full, full, half, none, half}
+	samples := []lumps.ColorRGBExponent32{none, none, none, none, full, half, twice, full, full, half, none, half}
 
 	// The face's lightmap is in every page
-	width, height, colour := lightmapFromFace(f, &texinfo.TexInfo{}, samples)
+	width, height, colour := lightmapFromFace(f, &lumps.TextureInfo{}, samples)
 	if width != 2 || height != 1 || len(colour) != 2*4*graphics.LightmapPages {
 		t.Fatalf("got a %dx%d lightmap of %d bytes, want 2x1 in %d pages", width, height, len(colour), graphics.LightmapPages)
 	}
@@ -179,12 +174,12 @@ func TestLightmapFromFace(t *testing.T) {
 	}
 
 	// A face lit for bump mapping has the lightmap of each direction in the pages after its own
-	_, _, colour = lightmapFromFace(f, &texinfo.TexInfo{Flags: surfBumpLight}, samples)
+	_, _, colour = lightmapFromFace(f, &lumps.TextureInfo{Flags: surfBumpLight}, samples)
 	if got := colour[:8]; !reflect.DeepEqual(got, flatPage) {
 		t.Errorf("first page of a face lit for bump mapping: got %v, want its lightmap %v", got, flatPage)
 	}
 	for luxel := 0; luxel < 2; luxel++ {
-		expected := bumpedLuxelsToLightmap(samples[4+luxel], [3]common.ColorRGBExponent32{samples[6+luxel], samples[8+luxel], samples[10+luxel]})
+		expected := bumpedLuxelsToLightmap(samples[4+luxel], [3]lumps.ColorRGBExponent32{samples[6+luxel], samples[8+luxel], samples[10+luxel]})
 		for direction := 0; direction < 3; direction++ {
 			offset := (direction+1)*8 + luxel*4
 			if got := [3]uint8{colour[offset], colour[offset+1], colour[offset+2]}; got != expected[direction] {
@@ -200,7 +195,7 @@ func TestLightmapFromFace(t *testing.T) {
 		flags int32
 		luxel uint8
 	}{{"a face that isn't lit", surfNoLight, 128}, {"a face no light reached", 0, 0}} {
-		width, height, colour = lightmapFromFace(&face.Face{Lightofs: -1}, &texinfo.TexInfo{Flags: c.flags}, samples)
+		width, height, colour = lightmapFromFace(&lumps.Face{Lightofs: -1}, &lumps.TextureInfo{Flags: c.flags}, samples)
 		if width != 1 || height != 1 || len(colour) != 4*graphics.LightmapPages {
 			t.Fatalf("%s: got a %dx%d lightmap of %d bytes, want 1x1 in %d pages", c.name, width, height, len(colour), graphics.LightmapPages)
 		}

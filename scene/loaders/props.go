@@ -6,26 +6,41 @@ import (
 	"sync"
 
 	"github.com/galaco/bsp"
-	"github.com/galaco/bsp/lump"
+	"github.com/galaco/bsp/lumps"
 	"github.com/galaco/kero/framework/console"
 	"github.com/galaco/kero/framework/entity"
 	"github.com/galaco/kero/framework/graphics"
 	"github.com/galaco/kero/framework/graphics/mesh"
 )
 
-func LoadStaticProps(fs graphics.VirtualFileSystem, file *bsp.Bsp) (map[string]*mesh.Model, []graphics.StaticProp) {
-	gameLump := file.Lumps[bsp.LumpGame].(*lump.Game)
-	propLump := gameLump.GetStaticPropLump()
+func LoadStaticProps(fs graphics.VirtualFileSystem, file *bsp.File) (map[string]*mesh.Model, []graphics.StaticProp) {
+	propLump, err := file.StaticProps()
+	if err != nil {
+		console.PrintString(console.LevelError, fmt.Sprintf("Failed to read staticprops: %s", err))
+		return map[string]*mesh.Model{}, nil
+	}
+
+	// Resolve each prop's model name from the dictionary
+	modelNames := make([]string, len(propLump.Models))
+	for idx := range propLump.Models {
+		modelNames[idx], _ = propLump.Models[idx].Name()
+	}
+	propModelName := func(prop *lumps.StaticProp) (string, bool) {
+		if int(prop.ModelIndex) >= len(modelNames) {
+			return "", false
+		}
+		return modelNames[prop.ModelIndex], true
+	}
 
 	// Get StaticProp list to load
 	propPaths := make([]string, 0)
-	for _, propEntry := range propLump.PropLumps {
-		if uint16(len(propLump.DictLump.Name)) <= propEntry.GetPropType() {
-			// @TODO This suggests a bug in the bsp parser.
-			console.PrintString(console.LevelError, fmt.Sprintf("staticprop dictionary index out of range. id: %d", propEntry.GetPropType()))
+	for idx := range propLump.Props {
+		name, ok := propModelName(&propLump.Props[idx])
+		if !ok {
+			console.PrintString(console.LevelError, fmt.Sprintf("staticprop dictionary index out of range. id: %d", propLump.Props[idx].ModelIndex))
 			continue
 		}
-		propPaths = append(propPaths, propLump.DictLump.Name[propEntry.GetPropType()])
+		propPaths = append(propPaths, name)
 	}
 	propPaths = generateUniquePropList(propPaths)
 	console.PrintString(console.LevelInfo, fmt.Sprintf("%d staticprops referenced", len(propPaths)))
@@ -41,17 +56,13 @@ func LoadStaticProps(fs graphics.VirtualFileSystem, file *bsp.Bsp) (map[string]*
 	//Transform to props to
 	staticPropList := make([]graphics.StaticProp, 0)
 
-	for _, propEntry := range propLump.PropLumps {
-		if uint16(len(propLump.DictLump.Name)) <= propEntry.GetPropType() {
-			// @TODO This suggests a bug in the bsp parser.
+	for idx := range propLump.Props {
+		modelName, ok := propModelName(&propLump.Props[idx])
+		if !ok {
 			continue
 		}
-		modelName := propLump.DictLump.Name[propEntry.GetPropType()]
 		if m, ok := propDictionary[modelName]; ok {
-			staticPropList = append(staticPropList, *graphics.NewStaticProp(propEntry, &propLump.LeafLump, m))
-			continue
-		} else {
-			// TODO error Prop
+			staticPropList = append(staticPropList, *graphics.NewStaticProp(&propLump.Props[idx], propLump.LeafIndices, m))
 		}
 	}
 

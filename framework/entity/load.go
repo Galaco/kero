@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/galaco/bsp"
-	"github.com/galaco/bsp/lump"
+	filesystemLib "github.com/galaco/filesystem"
 	entityLib "github.com/galaco/source-tools-common/entity"
 	"github.com/galaco/vmf"
 )
@@ -14,12 +14,12 @@ type filesystem interface {
 	// GetFile searches for a file path
 	GetFile(string) (io.Reader, error)
 	// RegisterPakFile adds a bsp pakfile to the filesystem search paths
-	RegisterPakFile(pakFile *lump.Pakfile)
+	RegisterPakFile(pakFile filesystemLib.PakFile)
 }
 
 // LoadEntdata extracts entity data from the bsp
-func LoadEntdata(file *bsp.Bsp) ([]IEntity, error) {
-	entdata, err := file.Lumps[bsp.LumpEntities].(*lump.EntData).ToBytes()
+func LoadEntdata(file *bsp.File) ([]IEntity, error) {
+	entdata, err := file.Entities()
 	if err != nil {
 		return nil, err
 	}
@@ -35,8 +35,8 @@ func LoadEntdata(file *bsp.Bsp) ([]IEntity, error) {
 	return entityList, nil
 }
 
-func parseEntdata(data []byte) (vmf.Vmf, error) {
-	stringReader := strings.NewReader(string(data))
+func parseEntdata(data string) (vmf.Vmf, error) {
+	stringReader := strings.NewReader(data)
 	reader := vmf.NewReader(stringReader)
 
 	return reader.Read()

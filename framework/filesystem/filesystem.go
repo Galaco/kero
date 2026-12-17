@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/galaco/KeyValues"
+	keyvalues "github.com/galaco/KeyValues/v2"
 	filesystemLib "github.com/galaco/filesystem"
 	"github.com/galaco/kero/framework/console"
 )
@@ -22,7 +22,7 @@ type FileSystem interface {
 
 var gameInstallBasePath string
 var masterFilesystem FileSystem
-var masterGameInfo keyvalues.KeyValue
+var masterGameInfo *keyvalues.KeyValue
 
 // InitializeFromGameInfoDefinitions Reads game resource data paths
 // from GameInfo.txt
@@ -65,13 +65,15 @@ func Init(gameDir string) (FileSystem, error) {
 		return nil, err
 	}
 	defer stream.Close()
-	kvReader := keyvalues.NewReader(stream)
-
-	gameInfo, err := kvReader.Read()
+	doc, err := keyvalues.NewReader(stream).Read()
 	if err != nil {
 		return nil, err
 	}
-	fs, err := InitializeFromGameInfoDefinitions(gameDir, &gameInfo)
+	gameInfo, err := doc.Find("GameInfo")
+	if err != nil {
+		return nil, fmt.Errorf("gameinfo.txt: %w", err)
+	}
+	fs, err := InitializeFromGameInfoDefinitions(gameDir, gameInfo)
 	if err != nil {
 		if fsErr, ok := err.(*filesystemLib.InvalidResourcePathCollectionError); ok {
 			for _, s := range strings.Split(fsErr.Error(), "|") {
@@ -104,5 +106,5 @@ func Get() FileSystem {
 
 // Deprecated: Store gameInfo in Engine context instead
 func GameInfo() *keyvalues.KeyValue {
-	return &masterGameInfo
+	return masterGameInfo
 }

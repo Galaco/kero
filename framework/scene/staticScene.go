@@ -2,7 +2,7 @@ package scene
 
 import (
 	"fmt"
-	"github.com/galaco/bsp/lump/primitive/leaf"
+	"github.com/galaco/bsp/lumps"
 	"github.com/galaco/kero/framework/console"
 	"github.com/galaco/kero/framework/entity"
 	"github.com/galaco/kero/framework/graphics"
@@ -36,12 +36,12 @@ func CloseCurrentScene() {
 }
 
 type StaticScene struct {
-	RawBsp               *graphics.Bsp
-	BspMesh              *mesh.BasicMesh // Regular BSP geometry (no blend weights)
-	DisplacementBspMesh  *mesh.BasicMesh // Displacement surfaces (with blend weights)
-	BspFaces             []graphics.BspFace
-	DisplacementFaces    []*graphics.BspFace
-	Textures             map[string]graphics.Texture
+	RawBsp              *graphics.Bsp
+	BspMesh             *mesh.BasicMesh // Regular BSP geometry (no blend weights)
+	DisplacementBspMesh *mesh.BasicMesh // Displacement surfaces (with blend weights)
+	BspFaces            []graphics.BspFace
+	DisplacementFaces   []*graphics.BspFace
+	Textures            map[string]graphics.Texture
 
 	StaticProps []graphics.StaticProp
 	Entities    []entity.IEntity
@@ -51,7 +51,7 @@ type StaticScene struct {
 	LeafCache    *vis.Cluster
 
 	VisibleClusterLeafs []*vis.ClusterLeaf
-	CurrentLeaf         *leaf.Leaf
+	CurrentLeaf         *lumps.Leaf
 
 	Camera             *graphics.Camera
 	CameraPrevPosition mgl32.Vec3
@@ -97,7 +97,7 @@ func (scene *StaticScene) RecomputeVisibleClusters() {
 // Launches rebuilding the visible world in a separate thread
 // Note: This *could* cause rendering issues if the rebuild is slower than
 // travelling between clusters
-func (scene *StaticScene) asyncRebuildVisibleWorld(currentLeaf *leaf.Leaf) []*vis.ClusterLeaf {
+func (scene *StaticScene) asyncRebuildVisibleWorld(currentLeaf *lumps.Leaf) []*vis.ClusterLeaf {
 	visibleWorld := make([]*vis.ClusterLeaf, 0, 1024)
 
 	var visibleClusterIds []int16
@@ -122,7 +122,7 @@ func (scene *StaticScene) asyncRebuildVisibleWorld(currentLeaf *leaf.Leaf) []*vi
 
 func LoadStaticSceneFromBsp(fs fileSystem,
 	level *graphics.Bsp,
-	entities []entity.IEntity) *StaticScene {
+	entities []entity.IEntity) (*StaticScene, error) {
 
 	texCache := NewTextureCache()
 
@@ -262,7 +262,10 @@ func LoadStaticSceneFromBsp(fs fileSystem,
 	}
 
 	// Generate visibility tree
-	visibility := vis.LoadVisData(level.File())
+	visibility, err := vis.LoadVisData(level.File())
+	if err != nil {
+		return nil, fmt.Errorf("failed to load visibility data: %w", err)
+	}
 	clusterLeafs := generateClusterLeafs(level, visibility)
 
 	var skyCameraEntity entity.IEntity
@@ -319,11 +322,11 @@ func LoadStaticSceneFromBsp(fs fileSystem,
 		sceneSingleton.SkyboxClusterLeafs = sceneSingleton.asyncRebuildVisibleWorld(sceneSingleton.VisData.FindCurrentLeaf(skyCamera.Transform().Translation))
 	}
 
-	return CurrentScene()
+	return CurrentScene(), nil
 }
 
 func generateClusterLeafs(level *graphics.Bsp, visData *vis.Vis) []vis.ClusterLeaf {
-	bspClusters := make([]vis.ClusterLeaf, visData.VisibilityLump.NumClusters)
+	bspClusters := make([]vis.ClusterLeaf, len(visData.VisibilityLump.Offsets))
 	//defaultCluster := vis.ClusterLeaf{
 	//	Id: 32767,
 	//}
@@ -353,7 +356,7 @@ func generateClusterLeafs(level *graphics.Bsp, visData *vis.Vis) []vis.ClusterLe
 		grow(bspLeaf.Cluster,
 			mgl32.Vec3{float32(bspLeaf.Mins[0]), float32(bspLeaf.Mins[1]), float32(bspLeaf.Mins[2])},
 			mgl32.Vec3{float32(bspLeaf.Maxs[0]), float32(bspLeaf.Maxs[1]), float32(bspLeaf.Maxs[2])})
-		if bspLeaf.Flags()&leaf.LeafFlagsSky > 0 {
+		if bspLeaf.Flags()&lumps.LeafFlagsSky > 0 {
 			bspClusters[bspLeaf.Cluster].SkyVisible = true
 		}
 
