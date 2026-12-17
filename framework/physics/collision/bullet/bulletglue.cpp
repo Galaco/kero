@@ -42,7 +42,7 @@ void plApplyImpulse(plRigidBodyHandle object, const plVector3 impulse, const plV
   body->applyImpulse(implse, relPos);
 }
 
-plCollisionShapeHandle plNewBvhTriangleMeshShape(const int* indices, int totalTriangles, const plVector3* vertices, int totalVerts)
+plCollisionShapeHandle plNewBvhTriangleMeshShape(const int* indices, int totalTriangles, const plReal* vertices, int totalVerts)
 {
 	// Bullet reads the mesh for as long as the shape exists, so it gets its own copy, which plDeleteShape frees
 	void* mem = btAlignedAlloc(sizeof(btTriangleMesh),16);
@@ -50,7 +50,7 @@ plCollisionShapeHandle plNewBvhTriangleMeshShape(const int* indices, int totalTr
 	mesh->preallocateVertices(totalVerts);
 	mesh->preallocateIndices(totalTriangles * 3);
 	for (int i = 0; i < totalVerts; i++) {
-		mesh->findOrAddVertex(btVector3(vertices[i][0], vertices[i][1], vertices[i][2]), false);
+		mesh->findOrAddVertex(btVector3(vertices[i*3], vertices[i*3+1], vertices[i*3+2]), false);
 	}
 	for (int i = 0; i < totalTriangles; i++) {
 		mesh->addTriangleIndices(indices[i*3], indices[i*3+1], indices[i*3+2]);

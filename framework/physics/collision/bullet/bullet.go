@@ -163,13 +163,15 @@ func BulletNewStaticPlaneShape(plane mgl32.Vec3, constant float64) BulletCollisi
 }
 
 func BulletNewStaticTriangleShape(indices []BulletPhysicsIndice, vertices []mgl32.Vec3, totalTriangles, totalVerts int) BulletCollisionShapeHandle {
+	// The vertices are passed as a flat array of x, y, z values. Newer compilers describe a const pointer to the
+	// plVector3 array typedef to cgo as a pointer to its underlying array, which a *C.plVector3 does not match.
 	v := make([]BulletVec3, len(vertices))
 	for idx, r := range vertices {
 		v[idx] = Vec3ToBullet(r)
 	}
 
 	return BulletCollisionShapeHandle{
-		handle: C.plNewBvhTriangleMeshShape((*C.int)(unsafe.Pointer(&indices[0])), C.int(totalTriangles), (*C.plVector3)(unsafe.Pointer(&v[0])), C.int(totalVerts)),
+		handle: C.plNewBvhTriangleMeshShape((*C.int)(unsafe.Pointer(&indices[0])), C.int(totalTriangles), (*C.plReal)(unsafe.Pointer(&v[0])), C.int(totalVerts)),
 	}
 }
 

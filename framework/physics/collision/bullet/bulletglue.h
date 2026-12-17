@@ -12,7 +12,8 @@ void plSetLinearVelocity(plRigidBodyHandle object, const plVector3 velocity);
 void plGetLinearVelocity(plRigidBodyHandle object, plVector3 velocity);
 void plSetGravity(plDynamicsWorldHandle world, plReal x, plReal y, plReal z);
 void plApplyImpulse(plRigidBodyHandle object, const plVector3 impulse, const plVector3 relativePos);
-plCollisionShapeHandle plNewBvhTriangleMeshShape(const int* indices, int totalTriangles, const plVector3* vertices, int totalVerts);
+// vertices holds totalVerts x, y, z triples.
+plCollisionShapeHandle plNewBvhTriangleMeshShape(const int* indices, int totalTriangles, const plReal* vertices, int totalVerts);
 void plSetActivationState(plRigidBodyHandle object, int state);
 void plForceActivationState(plRigidBodyHandle object, int state);
 plCollisionShapeHandle plNewCapsuleShapeZ(plReal radius, plReal height);
