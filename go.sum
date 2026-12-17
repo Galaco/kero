@@ -5,6 +5,8 @@ github.com/TheTitanrain/w32 v0.0.0-20200114052255-2654d97dbd3d h1:2xp1BQbqcDDaik
 github.com/TheTitanrain/w32 v0.0.0-20200114052255-2654d97dbd3d/go.mod h1:peYoMncQljjNS6tZwI9WVyQB3qZS6u79/N3mBOcnd3I=
 github.com/galaco/KeyValues v1.4.1 h1:g50MJ4Ephqe1EqG8WB2S55Zye1JFnjOsHP5TwIKM7Ao=
 github.com/galaco/KeyValues v1.4.1/go.mod h1:00r0hZpLlOBIHehyWAgUngjKPoo3vCVP25BgWLwOP7E=
+github.com/galaco/KeyValues/v2 v2.0.0-beta.1 h1:t0Q03P5NBZVBQ8KjYI2l1BKu9leX7MnVnx467MgMHwg=
+github.com/galaco/KeyValues/v2 v2.0.0-beta.1/go.mod h1:l97a7QwErioMioGN1CrItrMPGV9zc3TVftxRRkArOQI=
 github.com/galaco/bsp v1.0.0-b2 h1:PZe5CatwURvjLXrt2Mp1vf/I7cg72eg30ugkVpmIx7M=
 github.com/galaco/bsp v1.0.0-b2/go.mod h1:RqaB8f+vwKI/Ao5O21oSbNj+KANjpZ2zt8JLU7dmCWo=
 github.com/galaco/filesystem v0.2.0 h1:XH7Q+R0ZiE64+klx2QAhS+u49GmZnQHqSHQiLhQE220=
@@ -24,6 +26,8 @@ github.com/galaco/vmf v1.0.0 h1:7HiZS3TzgaBzbArBtN7BLdLW2ycc2t5MuK+9YaCDkns=
 github.com/galaco/vmf v1.0.0/go.mod h1:+hpnZQBHJ5xrERgGMr6f/KO0ZkxEkrvjqr3RI9aNHes=
 github.com/galaco/vmt v0.2.0 h1:6/fXkPmCxISn8r1a0/vmAzaQegCnWFXslE5AcPbaa8Q=
 github.com/galaco/vmt v0.2.0/go.mod h1:U82pRPTsGhgp5eU59EtIqySx/q4Z2K2/9d+aV1Xv98w=
+github.com/galaco/vmt v0.3.0 h1:pZPF4illjduxvI/u/AqmfYa1Kvk13c3uf0PSzCsrlfI=
+github.com/galaco/vmt v0.3.0/go.mod h1:gDndM4Z8kP6cLZqscSGnZvDoOroeBG+t6pDDjr+Ep4o=
 github.com/galaco/vpk2 v1.0.0 h1:+C44FliOTW2CH+Nz1w1WvtL93hJUUCHEGPcl0z5dBJc=
 github.com/galaco/vpk2 v1.0.0/go.mod h1:jL22XAWuUlYUmONuamxDdbDlGJhuOFkqNRPJwuBA3X8=
 github.com/galaco/vtf/v2 v2.0.0 h1:oai18sx21AdmuLnvf0S0kyODitk88J4vTvwSQmZz8YQ=
