@@ -1,13 +1,13 @@
 package physics
 
 import (
+	"fmt"
 	"math"
 	"sync"
 
 	"github.com/galaco/bsp"
-	"github.com/galaco/bsp/lump"
-	"github.com/galaco/bsp/lump/primitive/brush"
-	"github.com/galaco/bsp/lump/primitive/plane"
+	"github.com/galaco/bsp/lumps"
+	"github.com/galaco/kero/framework/console"
 	"github.com/galaco/kero/framework/physics/collision/bullet"
 	"github.com/galaco/kero/framework/scene"
 	"github.com/galaco/studiomodel/mdl"
@@ -23,21 +23,34 @@ type bspCollisionMesh struct {
 }
 
 func generateBspCollisionMesh(scene *scene.StaticScene) *bspCollisionMesh {
-	brushes := scene.RawBsp.File().Lumps[bsp.LumpBrushes].(*lump.Brush).Data
-	brushSides := scene.RawBsp.File().Lumps[bsp.LumpBrushSides].(*lump.BrushSide).Data
-	planes := scene.RawBsp.File().Lumps[bsp.LumpPlanes].(*lump.Planes).Data
+	file := scene.RawBsp.File()
+	brushes, err := file.Brushes()
+	if err == nil {
+		var brushSides []lumps.BrushSide
+		var planes []lumps.Plane
+		if brushSides, err = file.BrushSides(); err == nil {
+			if planes, err = file.Planes(); err == nil {
+				return newBspCollisionMesh(brushes, brushSides, planes)
+			}
+		}
+	}
+	console.PrintString(console.LevelError, fmt.Sprintf("Failed to read BSP brushes, the world will have no collision: %s", err))
+	return newBspCollisionMesh(nil, nil, nil)
+}
+
+func newBspCollisionMesh(brushes []lumps.Brush, brushSides []lumps.BrushSide, planes []lumps.Plane) *bspCollisionMesh {
 
 	wg := sync.WaitGroup{}
 
 	verts := make([][]mgl32.Vec3, len(brushes))
 	wg.Add(len(brushes))
 
-	asyncVertsFromPlanes := func(b *brush.Brush, idx int) {
-		if b.Contents&bsp.ContentsSolid <= 0 || b.NumSides < 1 {
+	asyncVertsFromPlanes := func(b *lumps.Brush, idx int) {
+		if b.Contents&bsp.CONTENTS_SOLID <= 0 || b.NumSides < 1 {
 			wg.Done()
 			return
 		}
-		planeNormals := make([]plane.Plane, b.NumSides)
+		planeNormals := make([]lumps.Plane, b.NumSides)
 
 		for i, side := range brushSides[b.FirstSide : b.FirstSide+b.NumSides] {
 			planeNormals[i] = planes[side.PlaneNum]
@@ -204,7 +217,7 @@ func vectorITransform(in1 mgl32.Vec3, in2 mgl32.Mat3x4) (out mgl32.Vec3) {
 	return out
 }
 
-func isPointInsidePlanes(planeEquations []plane.Plane, point mgl32.Vec3, margin float32) bool {
+func isPointInsidePlanes(planeEquations []lumps.Plane, point mgl32.Vec3, margin float32) bool {
 	for i := 0; i < len(planeEquations); i++ {
 		dist := (planeEquations[i].Normal.Dot(point) + -planeEquations[i].Distance) - margin
 		if dist > 0. {
@@ -214,7 +227,7 @@ func isPointInsidePlanes(planeEquations []plane.Plane, point mgl32.Vec3, margin 
 	return true
 }
 
-func getVerticesFromPlaneEquations(planeEquations []plane.Plane) (verticesOut []mgl32.Vec3) {
+func getVerticesFromPlaneEquations(planeEquations []lumps.Plane) (verticesOut []mgl32.Vec3) {
 	// brute force:
 	var N1, N2, N3 mgl32.Vec3
 	var D1, D2, D3 float32

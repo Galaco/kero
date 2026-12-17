@@ -1,16 +1,14 @@
 package vis
 
 import (
+	"fmt"
+
 	"github.com/galaco/bsp"
-	"github.com/galaco/bsp/lump"
-	"github.com/galaco/bsp/lump/primitive/leaf"
-	"github.com/galaco/bsp/lump/primitive/node"
-	"github.com/galaco/bsp/lump/primitive/plane"
-	"github.com/galaco/bsp/lump/primitive/visibility"
+	"github.com/galaco/bsp/lumps"
 	"github.com/go-gl/mathgl/mgl32"
 )
 
-func LoadVisData(file *bsp.Bsp) *Vis {
+func LoadVisData(file *bsp.File) (*Vis, error) {
 	return NewVisFromBSP(file)
 }
 
@@ -23,18 +21,50 @@ type Cluster struct {
 
 type Vis struct {
 	Cluster        []Cluster
-	VisibilityLump *visibility.Vis
-	Leafs          []leaf.Leaf
+	VisibilityLump lumps.Visibility
+	Leafs          []lumps.Leaf
 	LeafFaces      []uint16
-	Nodes          []node.Node
-	Planes         []plane.Plane
+	Nodes          []lumps.Node
+	Planes         []lumps.Plane
 
 	viewPosition    mgl32.Vec3
-	viewCurrentLeaf *leaf.Leaf
+	viewCurrentLeaf *lumps.Leaf
 }
 
+// PVSForCluster returns the clusters potentially visible from a cluster. It is empty if the map has no visibility
+// data for the cluster.
 func (vis *Vis) PVSForCluster(clusterId int16) []int16 {
-	return vis.VisibilityLump.GetVisibleClusters(clusterId)
+	clusters, ok, err := vis.VisibilityLump.VisibleClusters(int(clusterId), lumps.PVS)
+	if !ok || err != nil {
+		return nil
+	}
+	numClusters := len(vis.VisibilityLump.Offsets)
+	visible := make([]int16, 0, len(clusters))
+	for _, cluster := range clusters {
+		if cluster < numClusters {
+			visible = append(visible, int16(cluster))
+		}
+	}
+	return visible
+}
+
+// pvsForCluster returns whether each cluster is potentially visible from a cluster. Without visibility data for the
+// cluster, every cluster is visible.
+func (vis *Vis) pvsForCluster(clusterId int16) []bool {
+	pvs := make([]bool, len(vis.VisibilityLump.Offsets))
+	clusters, ok, err := vis.VisibilityLump.VisibleClusters(int(clusterId), lumps.PVS)
+	if !ok || err != nil {
+		for idx := range pvs {
+			pvs[idx] = true
+		}
+		return pvs
+	}
+	for _, cluster := range clusters {
+		if cluster < len(pvs) {
+			pvs[cluster] = true
+		}
+	}
+	return pvs
 }
 
 func (vis *Vis) GetPVSCacheForCluster(clusterId int16) *Cluster {
@@ -51,7 +81,7 @@ func (vis *Vis) GetPVSCacheForCluster(clusterId int16) *Cluster {
 
 // Cluster visible data for current cluster
 func (vis *Vis) cachePVSForCluster(clusterId int16) *Cluster {
-	clusterList := vis.VisibilityLump.GetPVSForCluster(clusterId)
+	clusterList := vis.pvsForCluster(clusterId)
 
 	skyVisible := false
 
@@ -62,7 +92,7 @@ func (vis *Vis) cachePVSForCluster(clusterId int16) *Cluster {
 		if !vis.clusterVisible(&clusterList, l.Cluster) {
 			continue
 		}
-		if skyVisible == false && l.Flags()&leaf.LeafFlagsSky > 0 {
+		if skyVisible == false && l.Flags()&lumps.LeafFlagsSky > 0 {
 			skyVisible = true
 		}
 		leafs = append(leafs, uint16(idx))
@@ -87,7 +117,7 @@ func (vis *Vis) clusterVisible(pvs *[]bool, leafCluster int16) bool {
 		return true
 	}
 
-	if (*pvs)[leafCluster] {
+	if int(leafCluster) < len(*pvs) && (*pvs)[leafCluster] {
 		return true
 	}
 
@@ -95,7 +125,7 @@ func (vis *Vis) clusterVisible(pvs *[]bool, leafCluster int16) bool {
 }
 
 // Test if the camera has moved, and find the current leaf if so
-func (vis *Vis) FindCurrentLeaf(position mgl32.Vec3) *leaf.Leaf {
+func (vis *Vis) FindCurrentLeaf(position mgl32.Vec3) *lumps.Leaf {
 	vis.viewPosition = position
 	vis.viewCurrentLeaf = &vis.Leafs[vis.findCurrentLeafIndex(position)]
 	return vis.viewCurrentLeaf
@@ -123,13 +153,23 @@ func (vis *Vis) findCurrentLeafIndex(position mgl32.Vec3) int32 {
 	return ^i
 }
 
-func NewVisFromBSP(file *bsp.Bsp) *Vis {
-	return &Vis{
-		VisibilityLump: &file.Lumps[bsp.LumpVisibility].(*lump.Visibility).Data,
-		viewPosition:   mgl32.Vec3{65536, 65536, 65536},
-		Leafs:          file.Lumps[bsp.LumpLeafs].(*lump.Leaf).Data,
-		LeafFaces:      file.Lumps[bsp.LumpLeafFaces].(*lump.LeafFace).Data,
-		Nodes:          file.Lumps[bsp.LumpNodes].(*lump.Node).Data,
-		Planes:         file.Lumps[bsp.LumpPlanes].(*lump.Planes).Data,
+func NewVisFromBSP(file *bsp.File) (*Vis, error) {
+	vis := &Vis{viewPosition: mgl32.Vec3{65536, 65536, 65536}}
+	var err error
+	if vis.VisibilityLump, err = file.Visibility(); err != nil {
+		return nil, fmt.Errorf("visibility: %w", err)
 	}
+	if vis.Leafs, err = file.Leaves(); err != nil {
+		return nil, fmt.Errorf("leaves: %w", err)
+	}
+	if vis.LeafFaces, err = file.LeafFaces(); err != nil {
+		return nil, fmt.Errorf("leaf faces: %w", err)
+	}
+	if vis.Nodes, err = file.Nodes(); err != nil {
+		return nil, fmt.Errorf("nodes: %w", err)
+	}
+	if vis.Planes, err = file.Planes(); err != nil {
+		return nil, fmt.Errorf("planes: %w", err)
+	}
+	return vis, nil
 }

@@ -11,14 +11,7 @@ import (
 	"sync"
 
 	"github.com/galaco/bsp"
-	"github.com/galaco/bsp/lump"
-	"github.com/galaco/bsp/lump/primitive/common"
-	"github.com/galaco/bsp/lump/primitive/dispinfo"
-	"github.com/galaco/bsp/lump/primitive/dispvert"
-	"github.com/galaco/bsp/lump/primitive/face"
-	"github.com/galaco/bsp/lump/primitive/plane"
-	"github.com/galaco/bsp/lump/primitive/texdata"
-	"github.com/galaco/bsp/lump/primitive/texinfo"
+	"github.com/galaco/bsp/lumps"
 	"github.com/galaco/kero/framework/console"
 	"github.com/galaco/kero/framework/entity"
 	"github.com/galaco/kero/framework/event"
@@ -75,7 +68,7 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 		}
 	}
 
-	file, err := bsp.NewReader().Read(reader)
+	file, err := readBsp(reader)
 	if err != nil {
 		event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateError})
 		return nil, nil, fmt.Errorf("failed to parse BSP file: %w", err)
@@ -84,8 +77,8 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 	bspName := bspNameParts[len(bspNameParts)-1]
 
 	console.PrintString(console.LevelInfo, fmt.Sprintf("Map name: %s", bspName))
-	console.PrintString(console.LevelInfo, fmt.Sprintf("BSP version: %d", file.Header.Version))
-	console.PrintString(console.LevelInfo, fmt.Sprintf("Map revision: %d", file.Header.Revision))
+	console.PrintString(console.LevelInfo, fmt.Sprintf("BSP version: %d (%s)", file.Header().Version, file.Profile()))
+	console.PrintString(console.LevelInfo, fmt.Sprintf("Map revision: %d", file.Header().Revision))
 
 	event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateBSPParsed})
 
@@ -94,7 +87,11 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 		return nil, nil, ctx.Err()
 	}
 
-	fs.RegisterPakFile(file.Lumps[bsp.LumpPakfile].(*lump.Pakfile))
+	pak, err := file.Pakfile()
+	if err != nil {
+		console.PrintString(console.LevelWarning, fmt.Sprintf("Failed to read pakfile: %s", err))
+	}
+	fs.RegisterPakFile(pakfile{pak: pak})
 	// Load the static bsp world
 	level, err := loadBSPWorld(fs, file)
 
@@ -140,17 +137,40 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 }
 
 type bspstructs struct {
-	faces       []face.Face
-	planes      []plane.Plane
+	faces       []lumps.Face
+	planes      []lumps.Plane
 	vertexes    []mgl32.Vec3
 	surfEdges   []int32
 	edges       [][2]uint16
-	texInfos    []texinfo.TexInfo
-	texDatas    []texdata.TexData
-	dispInfos   []dispinfo.DispInfo
-	dispVerts   []dispvert.DispVert
-	lightmap    []common.ColorRGBExponent32
-	lightmapHDR []common.ColorRGBExponent32
+	texInfos    []lumps.TextureInfo
+	texDatas    []lumps.TextureData
+	dispInfos   []lumps.Displacement
+	dispVerts   []lumps.DisplacementVertex
+	lightmap    []lumps.ColorRGBExponent32
+	lightmapHDR []lumps.ColorRGBExponent32
+}
+
+// readBspStructs decodes the lumps the world is built from.
+func readBspStructs(file *bsp.File) (structs bspstructs, err error) {
+	read := func(name string, decode func() error) {
+		if err == nil {
+			if decodeErr := decode(); decodeErr != nil {
+				err = fmt.Errorf("%s: %w", name, decodeErr)
+			}
+		}
+	}
+	read("faces", func() (e error) { structs.faces, e = file.Faces(); return })
+	read("planes", func() (e error) { structs.planes, e = file.Planes(); return })
+	read("vertices", func() (e error) { structs.vertexes, e = file.Vertices(); return })
+	read("surface edges", func() (e error) { structs.surfEdges, e = file.SurfaceEdges(); return })
+	read("edges", func() (e error) { structs.edges, e = file.Edges(); return })
+	read("texture info", func() (e error) { structs.texInfos, e = file.TextureInfo(); return })
+	read("texture data", func() (e error) { structs.texDatas, e = file.TextureData(); return })
+	read("displacements", func() (e error) { structs.dispInfos, e = file.Displacements(); return })
+	read("displacement vertices", func() (e error) { structs.dispVerts, e = file.DisplacementVertices(); return })
+	read("lighting", func() (e error) { structs.lightmap, e = file.Lighting(); return })
+	read("HDR lighting", func() (e error) { structs.lightmapHDR, e = file.LightingHDR(); return })
+	return structs, err
 }
 
 // LoadBspMap is the gateway into loading the core static level. Entities are loaded
@@ -159,25 +179,22 @@ type bspstructs struct {
 // BSP Geometry
 // BSP Materials
 // StaticProps (materials loaded as required)
-func loadBSPWorld(fs filesystem.FileSystem, file *bsp.Bsp) (*graphics.Bsp, error) {
-	bspStructure := bspstructs{
-		faces:       file.Lumps[bsp.LumpFaces].(*lump.Face).Data,
-		planes:      file.Lumps[bsp.LumpPlanes].(*lump.Planes).Data,
-		vertexes:    file.Lumps[bsp.LumpVertexes].(*lump.Vertex).Data,
-		surfEdges:   file.Lumps[bsp.LumpSurfEdges].(*lump.Surfedge).Data,
-		edges:       file.Lumps[bsp.LumpEdges].(*lump.Edge).Data,
-		texInfos:    file.Lumps[bsp.LumpTexInfo].(*lump.TexInfo).Data,
-		texDatas:    file.Lumps[bsp.LumpTexData].(*lump.TexData).Data,
-		dispInfos:   file.Lumps[bsp.LumpDispInfo].(*lump.DispInfo).Data,
-		dispVerts:   file.Lumps[bsp.LumpDispVerts].(*lump.DispVert).Data,
-		lightmap:    file.Lumps[bsp.LumpLighting].(*lump.Lighting).Data,
-		lightmapHDR: file.Lumps[bsp.LumpLightingHDR].(*lump.Lighting).Data,
+func loadBSPWorld(fs filesystem.FileSystem, file *bsp.File) (*graphics.Bsp, error) {
+	bspStructure, err := readBspStructs(file)
+	if err != nil {
+		return nil, err
+	}
+	stringData, err := file.TextureStringData()
+	if err != nil {
+		return nil, fmt.Errorf("texture string data: %w", err)
+	}
+	stringIndices, err := file.TextureStringTable()
+	if err != nil {
+		return nil, fmt.Errorf("texture string table: %w", err)
 	}
 
 	//MATERIALS
-	stringTable := stringtable.NewFromExistingStringTableData(
-		file.Lumps[bsp.LumpTexDataStringData].(*lump.TexDataStringData).Data,
-		file.Lumps[bsp.LumpTexDataStringTable].(*lump.TexDataStringTable).Data)
+	stringTable := stringtable.FromData(stringData, stringIndices)
 	materials := buildUniqueMaterialList(stringTable, &bspStructure.texInfos, bspStructure.texDatas)
 
 	materialDictionary := buildMaterialDictionary(fs, materials)
@@ -191,13 +208,13 @@ func loadBSPWorld(fs filesystem.FileSystem, file *bsp.Bsp) (*graphics.Bsp, error
 
 	var lightmapAtlas *graphics.TextureAtlas
 	if console.GetConvarBoolean("hdr_enable") == true {
-		if bspStructure.lightmapHDR != nil {
+		if len(bspStructure.lightmapHDR) > 0 {
 			lightmapAtlas = generateLightmapTexture(bspStructure.faces, bspStructure.texInfos, bspStructure.lightmapHDR)
 		}
 	}
 
 	if lightmapAtlas == nil {
-		if bspStructure.lightmap != nil {
+		if len(bspStructure.lightmap) > 0 {
 			lightmapAtlas = generateLightmapTexture(bspStructure.faces, bspStructure.texInfos, bspStructure.lightmap)
 		}
 	}
@@ -229,7 +246,7 @@ func loadBSPWorld(fs filesystem.FileSystem, file *bsp.Bsp) (*graphics.Bsp, error
 
 // SortUnique builds a unique list of materials in a StringTable
 // referenced by BSP TexInfo lump data.
-func buildUniqueMaterialList(stringTable *stringtable.StringTable, texInfos *[]texinfo.TexInfo, texDatas []texdata.TexData) []string {
+func buildUniqueMaterialList(stringTable *stringtable.Table, texInfos *[]lumps.TextureInfo, texDatas []lumps.TextureData) []string {
 	materialList := make([]string, 0)
 	for _, ti := range *texInfos {
 		target, _ := materialName(stringTable, texDatas, &ti)
@@ -250,7 +267,7 @@ func buildUniqueMaterialList(stringTable *stringtable.StringTable, texInfos *[]t
 
 // materialName resolves the material name of a TexInfo. TexInfo references
 // a TexData entry, which in turn references the material name in the StringTable.
-func materialName(stringTable *stringtable.StringTable, texDatas []texdata.TexData, ti *texinfo.TexInfo) (string, error) {
+func materialName(stringTable *stringtable.Table, texDatas []lumps.TextureData, ti *lumps.TextureInfo) (string, error) {
 	if ti.TexData < 0 || int(ti.TexData) >= len(texDatas) {
 		return "", fmt.Errorf("texdata index %d out of range", ti.TexData)
 	}
@@ -284,7 +301,7 @@ func buildMaterialDictionary(fs filesystem.FileSystem, materials []string) (dict
 }
 
 // generateBspFace Create primitives from face data in the bsp
-func generateBspFace(f *face.Face, bspStructure *bspstructs, bspMesh *mesh.BasicMesh) graphics.BspFace {
+func generateBspFace(f *lumps.Face, bspStructure *bspstructs, bspMesh *mesh.BasicMesh) graphics.BspFace {
 	offset := int32(len(bspMesh.Vertices())) / 3
 	length := int32(0)
 
@@ -328,7 +345,7 @@ func generateBspFace(f *face.Face, bspStructure *bspstructs, bspMesh *mesh.Basic
 // generateDisplacementFace Create Primitive from Displacement face
 // This is based on:
 // https://github.com/Metapyziks/VBspViewer/blob/master/Assets/VBspViewer/Scripts/Importing/VBsp/VBspFile.cs
-func generateDisplacementFace(f *face.Face, bspStructure *bspstructs, bspMesh *mesh.BasicMesh) graphics.BspFace {
+func generateDisplacementFace(f *lumps.Face, bspStructure *bspstructs, bspMesh *mesh.BasicMesh) graphics.BspFace {
 	corners := make([]mgl32.Vec3, 4)
 	normal := bspStructure.planes[f.Planenum].Normal
 
@@ -388,7 +405,7 @@ func generateDisplacementFace(f *face.Face, bspStructure *bspstructs, bspMesh *m
 }
 
 // generateDispVert returns the position of the displacement vertex at x,y in its grid, and where it is on the face
-func generateDispVert(offset int, x int, y int, size int, corners []mgl32.Vec3, firstCorner int32, dispVerts *[]dispvert.DispVert) (mgl32.Vec3, graphics.DisplacementVertex) {
+func generateDispVert(offset int, x int, y int, size int, corners []mgl32.Vec3, firstCorner int32, dispVerts *[]lumps.DisplacementVertex) (mgl32.Vec3, graphics.DisplacementVertex) {
 	vert := (*dispVerts)[offset+x+y*(size+1)]
 
 	tx := float32(x) / float32(size)
@@ -406,7 +423,7 @@ func generateDispVert(offset int, x int, y int, size int, corners []mgl32.Vec3, 
 	return origin.Add(vert.Vec.Mul(vert.Dist)), graphics.DisplacementVertex{Base: origin, Grid: mgl32.Vec2{tx, ty}}
 }
 
-func generateLightmapTexture(faces []face.Face, texInfos []texinfo.TexInfo, samples []common.ColorRGBExponent32) *graphics.TextureAtlas {
+func generateLightmapTexture(faces []lumps.Face, texInfos []lumps.TextureInfo, samples []lumps.ColorRGBExponent32) *graphics.TextureAtlas {
 	lightMapAtlas := graphics.NewPagedTextureAtlas(graphics.LightmapPages)
 
 	for idx := range faces {
@@ -428,7 +445,7 @@ const (
 )
 
 // lightmapFromFace returns a face's lightmap for each page of the lightmap atlas, as RGBA colour one page after another
-func lightmapFromFace(f *face.Face, tx *texinfo.TexInfo, samples []common.ColorRGBExponent32) (width int, height int, colour []uint8) {
+func lightmapFromFace(f *lumps.Face, tx *lumps.TextureInfo, samples []lumps.ColorRGBExponent32) (width int, height int, colour []uint8) {
 	// A face without samples has a single luxel. The engine lights a face that isn't meant to be lit fully, as its
 	// material would draw it without a lightmap. VRAD leaves out the samples of any other face that no light reaches,
 	// which is unlit.
@@ -478,7 +495,7 @@ func lightmapFromFace(f *face.Face, tx *texinfo.TexInfo, samples []common.ColorR
 			luxelToLightmap(sample.B, sample.Exponent),
 		}
 		if bumped {
-			bumps := bumpedLuxelsToLightmap(sample, [3]common.ColorRGBExponent32{
+			bumps := bumpedLuxelsToLightmap(sample, [3]lumps.ColorRGBExponent32{
 				samples[firstSampleIdx+numLuxels+idx],
 				samples[firstSampleIdx+2*numLuxels+idx],
 				samples[firstSampleIdx+3*numLuxels+idx],
@@ -539,7 +556,7 @@ func luxelToLightmap(colour uint8, exponent int8) uint8 {
 // from flat, as it does for any lightmap, and scales the light from each direction to average it: a surface whose
 // normal map faces straight out of it, which is lit equally by each direction's lightmap, is lit as it would be
 // without a normal map.
-func bumpedLuxelsToLightmap(flat common.ColorRGBExponent32, bumps [3]common.ColorRGBExponent32) (lightmaps [3][3]uint8) {
+func bumpedLuxelsToLightmap(flat lumps.ColorRGBExponent32, bumps [3]lumps.ColorRGBExponent32) (lightmaps [3][3]uint8) {
 	flatChannels := [3]uint8{flat.R, flat.G, flat.B}
 	for channel := 0; channel < 3; channel++ {
 		var light [3]float64

@@ -2,14 +2,13 @@ package graphics
 
 import (
 	"github.com/galaco/bsp"
-	"github.com/galaco/bsp/lump/primitive/face"
-	"github.com/galaco/bsp/lump/primitive/texinfo"
+	"github.com/galaco/bsp/lumps"
 	mesh2 "github.com/galaco/kero/framework/graphics/mesh"
 	"github.com/go-gl/mathgl/mgl32"
 )
 
 // TexCoordsForFaceFromTexInfo Generate texturecoordinates for face data
-func TexCoordsForFaceFromTexInfo(vertexes []float32, tx *texinfo.TexInfo, width int, height int) []float32 {
+func TexCoordsForFaceFromTexInfo(vertexes []float32, tx *lumps.TextureInfo, width int, height int) []float32 {
 	uvs := make([]float32, (len(vertexes)/3)*2)
 	for idx := 0; idx < len(vertexes)/3; idx++ {
 		//u = tv0,0 * x + tv0,1 * y + tv0,2 * z + tv0,3
@@ -30,8 +29,8 @@ func TexCoordsForFaceFromTexInfo(vertexes []float32, tx *texinfo.TexInfo, width 
 
 // LightmapCoordsForFaceFromTexInfo create lightmap coordinates from TexInfo
 func LightmapCoordsForFaceFromTexInfo(vertexes []float32,
-	faceInfo *face.Face,
-	tx *texinfo.TexInfo,
+	faceInfo *lumps.Face,
+	tx *lumps.TextureInfo,
 	lightmapWidth float32,
 	lightmapHeight float32,
 	lightmapOffsetX float32,
@@ -56,11 +55,11 @@ func LightmapCoordsForFaceFromTexInfo(vertexes []float32,
 	// Scale calculation uses actual texture dimensions (luxels + 1)
 	sScale := 1 / lightmapWidth
 	sOffset := lightmapOffsetX * sScale
-	sScale = float32(faceInfo.LightmapTextureSizeInLuxels[0] + 1) * sScale
+	sScale = float32(faceInfo.LightmapTextureSizeInLuxels[0]+1) * sScale
 
 	tScale := 1 / lightmapHeight
 	tOffset := lightmapOffsetY * tScale
-	tScale = float32(faceInfo.LightmapTextureSizeInLuxels[1] + 1) * tScale
+	tScale = float32(faceInfo.LightmapTextureSizeInLuxels[1]+1) * tScale
 
 	// A face without lightmap samples has a single luxel
 	if faceInfo.Lightofs == -1 {
@@ -106,7 +105,7 @@ const LightmapPages = 4
 // covers its grid evenly, from the luxel centre at its start corner to the luxel centre at the opposite corner, however
 // the displacement is shaped.
 func DisplacementLightmapCoords(vertices []DisplacementVertex,
-	faceInfo *face.Face,
+	faceInfo *lumps.Face,
 	lightmapWidth float32,
 	lightmapHeight float32,
 	lightmapOffsetX float32,
@@ -139,7 +138,7 @@ type DisplacementVertex struct {
 
 // Bsp
 type Bsp struct {
-	file *bsp.Bsp
+	file *bsp.File
 
 	mesh             *mesh2.BasicMesh // Regular BSP faces (no blend weights)
 	displacementMesh *mesh2.BasicMesh // Displacement surfaces (with blend weights)
@@ -147,7 +146,7 @@ type Bsp struct {
 	dispFaces        []int
 
 	materialDictionary map[string]*Material
-	textureInfos       []texinfo.TexInfo
+	textureInfos       []lumps.TextureInfo
 
 	StaticPropDictionary map[string]*mesh2.Model
 	StaticProps          []StaticProp
@@ -184,7 +183,7 @@ func (bsp *Bsp) MaterialDictionary() map[string]*Material {
 	return bsp.materialDictionary
 }
 
-func (bsp *Bsp) TexInfos() []texinfo.TexInfo {
+func (bsp *Bsp) TexInfos() []lumps.TextureInfo {
 	return bsp.textureInfos
 }
 
@@ -196,7 +195,7 @@ func (bsp *Bsp) SetCamera(camera *Camera) {
 	bsp.camera = camera
 }
 
-func (bsp *Bsp) File() *bsp.Bsp {
+func (bsp *Bsp) File() *bsp.File {
 	return bsp.file
 }
 
@@ -206,13 +205,13 @@ func (bsp *Bsp) LightmapAtlas() *TextureAtlas {
 
 // NewBsp
 func NewBsp(
-	file *bsp.Bsp,
+	file *bsp.File,
 	mesh *mesh2.BasicMesh,
 	displacementMesh *mesh2.BasicMesh,
 	faces []BspFace,
 	dispFaces []int,
 	materialDictionary map[string]*Material,
-	textureInfos []texinfo.TexInfo,
+	textureInfos []lumps.TextureInfo,
 	lightmapAtlas *TextureAtlas) *Bsp {
 	return &Bsp{
 		file:               file,
@@ -233,8 +232,8 @@ type BspFace struct {
 	center     mgl32.Vec3
 	mins, maxs mgl32.Vec3
 	material   string
-	texInfo    *texinfo.TexInfo
-	bspFace    *face.Face
+	texInfo    *lumps.TextureInfo
+	bspFace    *lumps.Face
 	// displacementVertices describes each of a displacement's vertices; it is nil for other faces
 	displacementVertices []DisplacementVertex
 }
@@ -257,11 +256,11 @@ func (face *BspFace) SetMaterial(materialPath string) {
 	face.material = materialPath
 }
 
-func (face *BspFace) TexInfo() *texinfo.TexInfo {
+func (face *BspFace) TexInfo() *lumps.TextureInfo {
 	return face.texInfo
 }
 
-func (face *BspFace) RawFace() *face.Face {
+func (face *BspFace) RawFace() *lumps.Face {
 	return face.bspFace
 }
 
@@ -278,13 +277,13 @@ func (face *BspFace) SetDisplacementVertices(vertices []DisplacementVertex) {
 // NewFace
 // NewMeshFace creates a face drawn with length vertices of a mesh's vertices, starting at offset, which are indexed in
 // order
-func NewMeshFace(offset int32, length int32, texInfo *texinfo.TexInfo, bspFace *face.Face, vertices []float32) BspFace {
+func NewMeshFace(offset int32, length int32, texInfo *lumps.TextureInfo, bspFace *lumps.Face, vertices []float32) BspFace {
 	return NewIndexedMeshFace(offset, length, offset, length, texInfo, bspFace, vertices)
 }
 
 // NewIndexedMeshFace creates a face drawn with indexCount of a mesh's indices, starting at indexOffset, which index the
 // vertexCount vertices starting at vertexOffset
-func NewIndexedMeshFace(indexOffset, indexCount, vertexOffset, vertexCount int32, texInfo *texinfo.TexInfo, bspFace *face.Face, vertices []float32) BspFace {
+func NewIndexedMeshFace(indexOffset, indexCount, vertexOffset, vertexCount int32, texInfo *lumps.TextureInfo, bspFace *lumps.Face, vertices []float32) BspFace {
 	center := mgl32.Vec3{}
 	var mins, maxs mgl32.Vec3
 	for v := vertexOffset; v < vertexOffset+vertexCount; v++ {

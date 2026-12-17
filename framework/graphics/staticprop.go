@@ -1,7 +1,7 @@
 package graphics
 
 import (
-	"github.com/galaco/bsp/lump/primitive/game"
+	"github.com/galaco/bsp/lumps"
 	"github.com/galaco/kero/framework/graphics/mesh"
 	"github.com/go-gl/mathgl/mgl32"
 )
@@ -105,25 +105,27 @@ func (prop *StaticProp) GetTransformedBounds() (mgl32.Vec3, mgl32.Vec3) {
 	return worldMins, worldMaxs
 }
 
-// NewStaticProp returns new StaticProp
-func NewStaticProp(lumpProp game.IStaticPropDataLump, propLeafs *game.StaticPropLeafLump, renderable *mesh.Model) *StaticProp {
+// NewStaticProp returns new StaticProp. leafIndices is the static prop lump's leaf list, which each prop indexes into.
+func NewStaticProp(lumpProp *lumps.StaticProp, leafIndices []uint16, renderable *mesh.Model) *StaticProp {
 	prop := StaticProp{
 		model: mesh.ModelInstance{
 			Model: renderable,
 		},
-		leafList: make([]uint16, lumpProp.GetLeafCount()),
+		leafList: make([]uint16, 0, lumpProp.LeafCount),
 	}
-	for i := uint16(0); i < lumpProp.GetLeafCount(); i++ {
-		prop.leafList[i] = propLeafs.Leaf[lumpProp.GetFirstLeaf()+i]
+	for i := uint16(0); i < lumpProp.LeafCount; i++ {
+		if idx := int(lumpProp.FirstLeaf) + int(i); idx < len(leafIndices) {
+			prop.leafList = append(prop.leafList, leafIndices[idx])
+		}
 	}
 
-	angles := lumpProp.GetAngles()
-	prop.Transform.Translation = lumpProp.GetOrigin()
+	angles := lumpProp.Angles
+	prop.Transform.Translation = lumpProp.Origin
 	prop.Transform.Orientation = mgl32.AnglesToQuat(mgl32.DegToRad(angles[0]), mgl32.DegToRad(angles[1]), mgl32.DegToRad(angles[2]), mgl32.YZX)
-	prop.fadeMinDistance = lumpProp.GetFadeMinDist()
-	prop.fadeMaxDistance = lumpProp.GetFadeMaxDist()
-	prop.skin = int(lumpProp.GetSkin())
-	prop.solid = int(lumpProp.GetSolid())
+	prop.fadeMinDistance = lumpProp.FadeMinDist
+	prop.fadeMaxDistance = lumpProp.FadeMaxDist
+	prop.skin = int(lumpProp.Skin)
+	prop.solid = int(lumpProp.Solid)
 
 	return &prop
 }
