@@ -55,8 +55,9 @@ func (b *ServerBrowser) Query(address string) error {
 	b.mu.Lock()
 	// Check if a query is already in progress
 	if b.queryInProgress {
+		current := b.currentAddress
 		b.mu.Unlock()
-		return fmt.Errorf("query already in progress for %s", b.currentAddress)
+		return fmt.Errorf("query already in progress for %s", current)
 	}
 
 	// Mark query as started

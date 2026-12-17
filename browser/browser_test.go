@@ -2,6 +2,7 @@ package browser_test
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -9,8 +10,10 @@ import (
 	"github.com/galaco/kero/messages"
 )
 
-// MockEventDispatcher is a test double for EventDispatcher
+// MockEventDispatcher is a test double for EventDispatcher. ServerBrowser dispatches from its query goroutine, so
+// access is synchronised.
 type MockEventDispatcher struct {
+	mu               sync.Mutex
 	dispatchedEvents []interface{}
 }
 
@@ -21,18 +24,27 @@ func NewMockEventDispatcher() *MockEventDispatcher {
 }
 
 func (m *MockEventDispatcher) DispatchTyped(event interface{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.dispatchedEvents = append(m.dispatchedEvents, event)
 }
 
+// GetEvents returns a copy of the events dispatched so far
 func (m *MockEventDispatcher) GetEvents() []interface{} {
-	return m.dispatchedEvents
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]interface{}(nil), m.dispatchedEvents...)
 }
 
 func (m *MockEventDispatcher) GetEventCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	return len(m.dispatchedEvents)
 }
 
 func (m *MockEventDispatcher) Reset() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.dispatchedEvents = make([]interface{}, 0)
 }
 
