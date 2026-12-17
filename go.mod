@@ -6,7 +6,7 @@ require (
 	github.com/AllenDang/cimgui-go v1.4.0
 	github.com/galaco/KeyValues v1.4.1
 	github.com/galaco/bsp v1.0.0-b2
-	github.com/galaco/filesystem v0.2.0
+	github.com/galaco/filesystem v0.3.0
 	github.com/galaco/gosigl v0.3.0
 	github.com/galaco/source-tools-common v0.1.0
 	github.com/galaco/stringtable v0.1.1
@@ -23,5 +23,6 @@ require (
 
 require (
 	github.com/TheTitanrain/w32 v0.0.0-20200114052255-2654d97dbd3d // indirect
+	github.com/galaco/KeyValues/v2 v2.0.0-beta.1 // indirect
 	github.com/galaco/vpk2 v1.0.0 // indirect
 )
