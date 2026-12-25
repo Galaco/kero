@@ -8,7 +8,6 @@ import (
 )
 
 const cameraSpeed = float64(320) * 2
-const sensitivity = float32(0.03)
 
 var minVerticalRotation = mgl32.DegToRad(90)
 var maxVerticalRotation = mgl32.DegToRad(270)
@@ -112,19 +111,12 @@ func (camera *Camera) Right(dt float64) {
 	camera.Transform().Translation = camera.Transform().Translation.Add(camera.right.Mul(float32(cameraSpeed * dt)))
 }
 
-// Rotate applies mouse delta to camera rotation.
-// Uses m_sensitivity ConVar as a multiplier for runtime adjustment.
+// Rotate adds yaw, roll and pitch deltas (in radians) to the camera's rotation.
+// Callers convert mouse input to radians first (see input.LookAngles).
 func (camera *Camera) Rotate(x, y, z float32) {
-	// Get sensitivity multiplier from ConVar (default 1.0)
-	sens := console.GetConvarFloat("m_sensitivity")
-	if sens <= 0 {
-		sens = 1.0
-	}
-	effectiveSens := sensitivity * sens
-
-	camera.Transform().Orientation.V[0] = camera.Transform().Orientation.V[0] + (x * effectiveSens)
-	camera.Transform().Orientation.V[1] = camera.Transform().Orientation.V[1] + (y * effectiveSens)
-	camera.Transform().Orientation.V[2] = camera.Transform().Orientation.V[2] + (z * effectiveSens)
+	camera.Transform().Orientation.V[0] += x
+	camera.Transform().Orientation.V[1] += y
+	camera.Transform().Orientation.V[2] += z
 
 	// Lock vertical rotation to prevent over-rotation
 	if camera.Transform().Orientation.V[2] > maxVerticalRotation {

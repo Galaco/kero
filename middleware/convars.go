@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/galaco/kero/framework/console"
+	"github.com/galaco/kero/framework/input"
 )
 
 func AddInitialConvars() {
@@ -60,8 +61,10 @@ func AddInitialConvars() {
 	console.AddConvarFloat("cam_deceleration", "Camera deceleration multiplier", 512.0)
 	console.AddConvarFloat("cam_maxspeed", "Maximum camera movement speed (units/second)", 320.0)
 
-	// Mouse sensitivity ConVar
-	console.AddConvarFloat("m_sensitivity", "Mouse sensitivity multiplier", 1.0)
+	// Mouse look ConVars (Source semantics: degrees per count = m_yaw|m_pitch * m_sensitivity)
+	console.AddConvarFloat("m_sensitivity", "Mouse sensitivity multiplier", input.DefaultMouseSensitivity)
+	console.AddConvarFloat("m_yaw", "Mouse yaw factor (degrees per count)", input.DefaultMouseYaw)
+	console.AddConvarFloat("m_pitch", "Mouse pitch factor (degrees per count, negative inverts)", input.DefaultMousePitch)
 
 	// Player movement ConVars
 	console.AddConvarBool("sv_noclip", "Enable noclip mode (fly through walls)", false)

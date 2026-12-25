@@ -266,17 +266,13 @@ func (s *Scene) onMouseMoveTyped(e messages.MouseMoveEvent) {
 		return
 	}
 
-	// Get sensitivity multiplier from ConVar (default 1.0)
-	sens := console.GetConvarFloat("m_sensitivity")
-	if sens <= 0 {
-		sens = 1.0
-	}
-	sensitivity := float32(0.03) * sens
+	// Convert mouse counts to radians (m_yaw/m_pitch * m_sensitivity, as in Source)
+	yaw, pitch := input.LookAngles(e.Delta[0], e.Delta[1])
 
 	// Create input command with mouse delta
 	mouseInput := gameEntity.PlayerInput{
-		Yaw:   e.Delta[0] * sensitivity,
-		Pitch: e.Delta[1] * sensitivity,
+		Yaw:   yaw,
+		Pitch: pitch,
 	}
 
 	// Phase 4: Use ECS player systems
@@ -300,7 +296,7 @@ func (s *Scene) onMouseMoveTyped(e messages.MouseMoveEvent) {
 		}
 	} else {
 		// No player: direct camera control
-		s.dataScene.Camera.Rotate(e.Delta[0], 0, e.Delta[1])
+		s.dataScene.Camera.Rotate(yaw, 0, pitch)
 	}
 }
 
@@ -362,7 +358,7 @@ func (s *Scene) spawnECSPlayer(playerCenterPos mgl32.Vec3, spawnYaw float32) {
 	// PlayerController component
 	sens := console.GetConvarFloat("m_sensitivity")
 	if sens <= 0 {
-		sens = 1.0
+		sens = input.DefaultMouseSensitivity
 	}
 	controller := components.NewPlayerController(0, spawnYaw, sens)
 	ecs.AddComponent(world, playerEntity, controller)
