@@ -17,11 +17,9 @@ func NewEventBusAdapter(dispatcher *event.Dispatcher) *EventBusAdapter {
 	}
 }
 
-// DispatchTyped dispatches a typed event using Kero's event system
-// Uses reflection-based dispatch since we receive the event as interface{}
+// DispatchTyped queues an event, for Kero's event system to dispatch on the main thread before the next update.
+// Queries finish on their own goroutine, and listeners such as the GUI may only be used on the main thread.
 func (a *EventBusAdapter) DispatchTyped(evt interface{}) {
-	// Use reflection-based dispatch to preserve runtime type information
-	// The generic DispatchTyped[T] cannot be used here because evt is interface{}
-	// which would erase the concrete event type
-	event.DispatchReflect(a.dispatcher.TypedDispatcher, evt)
+	// The queue records the event's runtime type, so listeners for the concrete event type receive it
+	event.DispatchDeferred(a.dispatcher.DeferredDispatcher, event.PhasePreUpdate, evt)
 }

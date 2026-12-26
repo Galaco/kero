@@ -12,6 +12,7 @@ import (
 	"github.com/galaco/kero/framework/graphics"
 	"github.com/galaco/kero/framework/input"
 	scene2 "github.com/galaco/kero/framework/scene"
+	"github.com/galaco/kero/framework/window"
 	gameEntity "github.com/galaco/kero/game/entity"
 	"github.com/galaco/kero/messages"
 	"github.com/galaco/kero/middleware"
@@ -89,20 +90,17 @@ func (s *Scene) Update(dt float64) {
 				} else {
 					console.PrintString(console.LevelError, result.err.Error())
 				}
-				event.DispatchTyped(s.eventBus, messages.LoadingLevelProgressEvent{
-					State: messages.LoadingProgressStateError,
-				})
+				reportProgress(s.eventBus, messages.LoadingProgressStateError)
 				return
 			}
 
 			// Success - create static scene and dispatch events on main thread
+			result.level.SetCamera(graphics.NewCamera(mgl32.DegToRad(90), windowAspectRatio()))
 			console.PrintString(console.LevelInfo, "Generating Static World...")
 			dataScene, err := scene2.LoadStaticSceneFromBsp(s.fileSystem, result.level, result.ents)
 			if err != nil {
 				console.PrintString(console.LevelError, err.Error())
-				event.DispatchTyped(s.eventBus, messages.LoadingLevelProgressEvent{
-					State: messages.LoadingProgressStateError,
-				})
+				reportProgress(s.eventBus, messages.LoadingProgressStateError)
 				return
 			}
 			s.dataScene = dataScene
@@ -112,10 +110,11 @@ func (s *Scene) Update(dt float64) {
 			// Spawn player at info_player_start
 			s.spawnPlayer()
 
-			// Clear event queue and dispatch completion events
+			// Clear event queue and dispatch completion events. Finishing is queued behind the progress the loader
+			// queued, or that progress would show the loading screen again.
 			s.eventBus.CancelPending()
 			event.DispatchTyped(s.eventBus, messages.LoadingLevelParsedEvent{Level: s.dataScene})
-			event.DispatchTyped(s.eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateFinished})
+			reportProgress(s.eventBus, messages.LoadingProgressStateFinished)
 
 		default:
 			// Loading still in progress - nothing to do
@@ -221,6 +220,20 @@ func (s *Scene) onChangeLevelTyped(e messages.ChangeLevelEvent) {
 
 	// Start async loading in goroutine
 	go s.loadMapAsync(e.MapName)
+}
+
+// reportProgress queues loading progress, to be dispatched after any progress the loader queued
+func reportProgress(eventBus *event.Dispatcher, state int) {
+	event.DispatchTypedDeferred(eventBus, event.PhasePostUpdate, messages.LoadingLevelProgressEvent{State: state})
+}
+
+// windowAspectRatio is the aspect ratio of the window. It must be called on the main thread.
+func windowAspectRatio() float32 {
+	win := window.CurrentWindow()
+	if win == nil || win.Height() == 0 {
+		return 16.0 / 9.0
+	}
+	return float32(win.Width()) / float32(win.Height())
 }
 
 func (s *Scene) loadMapAsync(mapName string) {

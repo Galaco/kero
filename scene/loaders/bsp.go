@@ -18,7 +18,6 @@ import (
 	"github.com/galaco/kero/framework/filesystem"
 	"github.com/galaco/kero/framework/graphics"
 	"github.com/galaco/kero/framework/graphics/mesh"
-	"github.com/galaco/kero/framework/window"
 	"github.com/galaco/kero/messages"
 	"github.com/galaco/stringtable"
 	"github.com/go-gl/mathgl/mgl32"
@@ -37,9 +36,10 @@ func LoadBspMap(fs filesystem.FileSystem, eventBus *event.Dispatcher, filename s
 // LoadBspMapWithContext loads a BSP map with cancellation support via context
 // This is the async-safe version that checks for cancellation at key points
 // Supports both absolute paths (from file dialog) and relative paths (from console/filesystem)
+// The level's camera has a 16:9 aspect ratio, as the window can only be read on the main thread: callers on it can
+// replace the camera with one for the window.
 func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventBus *event.Dispatcher, filename string) (*graphics.Bsp, []entity.IEntity, error) {
-	// Use typed event dispatch (Phase 3)
-	event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateStarted})
+	reportProgress(eventBus, messages.LoadingProgressStateStarted)
 
 	// Check cancellation before starting
 	if ctx.Err() != nil {
@@ -54,7 +54,7 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 		// Absolute path - use os.Open for direct file access
 		handle, err := os.Open(filename)
 		if err != nil {
-			event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateError})
+			reportProgress(eventBus, messages.LoadingProgressStateError)
 			return nil, nil, fmt.Errorf("failed to open map file: %w", err)
 		}
 		defer handle.Close()
@@ -63,14 +63,14 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 		// Relative path - use virtual filesystem (searches VPKs, registered directories)
 		reader, err = fs.GetFile(filename)
 		if err != nil {
-			event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateError})
+			reportProgress(eventBus, messages.LoadingProgressStateError)
 			return nil, nil, fmt.Errorf("map file not found: %s", filename)
 		}
 	}
 
 	file, err := readBsp(reader)
 	if err != nil {
-		event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateError})
+		reportProgress(eventBus, messages.LoadingProgressStateError)
 		return nil, nil, fmt.Errorf("failed to parse BSP file: %w", err)
 	}
 	bspNameParts := strings.Split(filename, "/")
@@ -80,7 +80,7 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 	console.PrintString(console.LevelInfo, fmt.Sprintf("BSP version: %d (%s)", file.Header().Version, file.Profile()))
 	console.PrintString(console.LevelInfo, fmt.Sprintf("Map revision: %d", file.Header().Revision))
 
-	event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateBSPParsed})
+	reportProgress(eventBus, messages.LoadingProgressStateBSPParsed)
 
 	// Check cancellation after BSP parse
 	if ctx.Err() != nil {
@@ -96,13 +96,11 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 	level, err := loadBSPWorld(fs, file)
 
 	if err != nil {
-		event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateError})
+		reportProgress(eventBus, messages.LoadingProgressStateError)
 		return nil, nil, err
 	}
-	level.SetCamera(graphics.NewCamera(
-		mgl32.DegToRad(90),
-		float32(window.CurrentWindow().Width())/float32(window.CurrentWindow().Height())))
-	event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateGeometryLoaded})
+	level.SetCamera(graphics.NewCamera(mgl32.DegToRad(90), 16.0/9.0))
+	reportProgress(eventBus, messages.LoadingProgressStateGeometryLoaded)
 
 	// Check cancellation after geometry load
 	if ctx.Err() != nil {
@@ -111,7 +109,7 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 
 	// Load staticprops
 	level.StaticPropDictionary, level.StaticProps = LoadStaticProps(fs, file)
-	event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateStaticPropsLoaded})
+	reportProgress(eventBus, messages.LoadingProgressStateStaticPropsLoaded)
 
 	// Check cancellation after static props
 	if ctx.Err() != nil {
@@ -126,7 +124,7 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 
 	level.EntityPropDictionary = LoadEntityProps(fs, ents)
 
-	event.DispatchTyped(eventBus, messages.LoadingLevelProgressEvent{State: messages.LoadingProgressStateEntitiesLoaded})
+	reportProgress(eventBus, messages.LoadingProgressStateEntitiesLoaded)
 
 	// Final cancellation check
 	if ctx.Err() != nil {
@@ -134,6 +132,12 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 	}
 
 	return level, ents, err
+}
+
+// reportProgress tells the main thread how far loading has got. Maps are loaded on another goroutine, so progress is
+// queued for the main thread to dispatch, rather than dispatched to listeners on this one.
+func reportProgress(eventBus *event.Dispatcher, state int) {
+	event.DispatchTypedDeferred(eventBus, event.PhasePostUpdate, messages.LoadingLevelProgressEvent{State: state})
 }
 
 type bspstructs struct {
