@@ -2,6 +2,7 @@ package menu
 
 import (
 	"sort"
+	"sync"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/galaco/kero/framework/console"
@@ -46,7 +47,12 @@ const maxConsoleMessages = 1000
 const allTabValue = console.LogLevel(-1)
 
 type Console struct {
+	// mu guards messages and messageIndicesByLevel. Messages are logged from any goroutine, such as the one loading a
+	// map, while the console is drawn on the main thread.
+	mu       sync.Mutex
 	messages []consoleMessage
+	// visible holds the messages being drawn, on the main thread
+	visible []consoleMessage
 
 	// Tab management
 	activeTab             console.LogLevel
@@ -233,24 +239,28 @@ func (view *Console) Render() {
 	gui.EndPanel()
 }
 
-// getVisibleMessages returns messages for the currently active tab
+// getVisibleMessages returns a copy of the messages for the currently active tab, which is valid until it is next
+// called
 func (view *Console) getVisibleMessages() []consoleMessage {
+	view.mu.Lock()
+	defer view.mu.Unlock()
+
+	// The copy reuses the previous frame's
+	view.visible = view.visible[:0]
+
 	// If showing "All" tab or not initialized, return all messages
 	if view.activeTab == allTabValue || view.messageIndicesByLevel == nil {
-		return view.messages
+		view.visible = append(view.visible, view.messages...)
+		return view.visible
 	}
 
 	// Get indices for active tab
-	indices := view.messageIndicesByLevel[view.activeTab]
-
-	// Build filtered slice
-	filtered := make([]consoleMessage, 0, len(indices))
-	for _, idx := range indices {
+	for _, idx := range view.messageIndicesByLevel[view.activeTab] {
 		if idx < len(view.messages) {
-			filtered = append(filtered, view.messages[idx])
+			view.visible = append(view.visible, view.messages[idx])
 		}
 	}
-	return filtered
+	return view.visible
 }
 
 // rebuildIndices reconstructs the message indices map after messages have been shifted
@@ -270,20 +280,24 @@ func (view *Console) rebuildIndices() {
 	}
 }
 
+// AddMessage adds a message to the console. It is safe to call from any goroutine.
 func (view *Console) AddMessage(level console.LogLevel, message string) {
+	view.mu.Lock()
+	defer view.mu.Unlock()
+
 	// Initialize with pre-allocated capacity to avoid early reallocations
 	if view.messages == nil {
 		view.messages = make([]consoleMessage, 0, maxConsoleMessages)
 		view.messageIndicesByLevel = make(map[console.LogLevel][]int)
-		view.activeTab = allTabValue // Default to "All" tab
 	}
 
-	// If at capacity, remove oldest message(s) to maintain limit
+	// If at capacity, remove the oldest messages to maintain limit. A tenth are removed at once, so the indices are
+	// not rebuilt for every message logged once the console is full.
 	if len(view.messages) >= maxConsoleMessages {
-		// Shift slice to remove oldest message (index 0)
-		// This is more efficient than multiple individual removals
-		copy(view.messages, view.messages[1:])
-		view.messages = view.messages[:len(view.messages)-1]
+		removed := maxConsoleMessages / 10
+		kept := copy(view.messages, view.messages[removed:])
+		clear(view.messages[kept:])
+		view.messages = view.messages[:kept]
 
 		// Rebuild indices since all indices have shifted
 		view.rebuildIndices()

@@ -63,18 +63,22 @@ func PrintInterface(level LogLevel, i interface{}) {
 	for _, cb := range singleton.pipes {
 		cb(level, i)
 	}
-	singleton.entries = append(singleton.entries, loggerBufferedEntry{
-		level: level,
-		value: i,
-	})
+	if singleton.storeEntries {
+		singleton.entries = append(singleton.entries, loggerBufferedEntry{
+			level: level,
+			value: i,
+		})
+	}
 	singleton.mut.Unlock()
 }
 
 // DisableBufferedLogs stop storing new log entries. It can be called repeatedly, but cannot be undone once called
 // The purpose is such that different output pipes might be attached at runtime, and historical entries might be desirable
 func DisableBufferedLogs() {
+	singleton.mut.Lock()
 	singleton.storeEntries = false
 	singleton.entries = nil
+	singleton.mut.Unlock()
 }
 
 func init() {
