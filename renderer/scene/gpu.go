@@ -60,14 +60,20 @@ func GpuSceneFromFrameworkScene(frameworkScene *scene.StaticScene, fs fileSystem
 	}
 
 	console.PrintString(console.LevelInfo, "Submitting BSP texture data to GPU...")
-	s.GpuItemCache.Add(scene.ErrorTexturePath, adapter.UploadTexture(frameworkScene.TexCache.Find(scene.ErrorTexturePath)))
-
+	// Every texture that failed to load is cached as the error texture, so each texture is uploaded once, however many
+	// names it is cached under
+	uploaded := map[graphics.Texture]uint32{}
 	for key, tex := range frameworkScene.TexCache.All() {
 		if key == scene.LightmapTexturePath {
 			s.GpuItemCache.Add(scene.LightmapTexturePath, adapter.UploadLightmap(tex))
 			continue
 		}
-		s.GpuItemCache.Add(key, adapter.UploadTexture(tex))
+		id, ok := uploaded[tex]
+		if !ok {
+			id = adapter.UploadTexture(tex)
+			uploaded[tex] = id
+		}
+		s.GpuItemCache.Add(key, id)
 	}
 
 	for _, mat := range frameworkScene.RawBsp.MaterialDictionary() {

@@ -73,7 +73,7 @@ func (s *Renderer) Initialize() {
 	// Register typed event listeners (Phase 3)
 	event.RegisterTypedEvent(s.eventBus, s.onLoadingLevelParsedTyped)
 	event.RegisterTypedEvent(s.eventBus, func(e messages.EngineDisconnectEvent) {
-		s.Cleanup()
+		s.releaseLevel()
 	})
 	s.bindConVars()
 }
@@ -195,6 +195,8 @@ func (s *Renderer) FinishFrame() {
 }
 
 func (s *Renderer) onLoadingLevelParsedTyped(e messages.LoadingLevelParsedEvent) {
+	// Changing level with the map command does not disconnect first, so the previous level may still be on the GPU
+	s.releaseLevel()
 	s.dataScene = e.Level
 	s.gpuScene = *scene.GpuSceneFromFrameworkScene(s.dataScene, s.fileSystem)
 	s.displacements = newDisplacementBatches(s.dataScene.DisplacementFaces, &s.gpuScene.GpuMaterialCache)
@@ -608,30 +610,55 @@ func (s *Renderer) renderSkybox(skybox *scene.Skybox) {
 	adapter.DrawArray(0, len(skybox.SkyMesh.Vertices())/3)
 }
 
+// Cleanup releases everything the renderer has on the GPU. The renderer cannot draw after it.
 func (s *Renderer) Cleanup() {
-	// Release GPU resources
+	s.releaseLevel()
 
-	// Delete instance buffers
+	if s.debugRenderer != nil {
+		s.debugRenderer.Cleanup()
+		s.debugRenderer = nil
+	}
+}
+
+// releaseLevel deletes the current level's GPU resources, and forgets the level
+func (s *Renderer) releaseLevel() {
 	for _, batch := range s.gpuScene.InstanceBatches {
 		adapter.DeleteInstanceBuffer(batch.InstanceVBO)
 	}
 
-	for _, s := range s.gpuScene.GpuStaticProps {
-		if s.Mesh != nil {
-			adapter.DeleteMeshResource(s.Mesh)
+	for _, prop := range s.gpuScene.GpuStaticProps {
+		if prop.Mesh != nil {
+			adapter.DeleteMeshResource(prop.Mesh)
 		}
 	}
 
-	for _, id := range s.gpuScene.GpuItemCache.All() {
-		adapter.DeleteTextureResource(id)
+	if s.gpuScene.GpuMesh != nil {
+		adapter.DeleteMeshResource(s.gpuScene.GpuMesh)
+	}
+	if s.gpuScene.GpuDisplacementMesh != nil {
+		adapter.DeleteMeshResource(s.gpuScene.GpuDisplacementMesh)
 	}
 
-	// Cleanup debug renderer
-	if s.debugRenderer != nil {
-		s.debugRenderer.Cleanup()
+	if skybox := s.gpuScene.Skybox; skybox != nil {
+		if skybox.SkyMeshGpuID != nil {
+			adapter.DeleteMeshResource(skybox.SkyMeshGpuID)
+		}
+		if skybox.SkyMaterialGpuID != 0 {
+			adapter.DeleteTextureResource(skybox.SkyMaterialGpuID)
+		}
+	}
+
+	// Textures that failed to load share the error texture, so a texture can be cached under several names
+	deleted := map[uint32]bool{0: true}
+	for _, id := range s.gpuScene.GpuItemCache.All() {
+		if !deleted[id] {
+			adapter.DeleteTextureResource(id)
+			deleted[id] = true
+		}
 	}
 
 	s.gpuScene = scene.GPUScene{}
+	s.displacements = nil
 	s.dataScene = nil
 }
 
@@ -641,8 +668,8 @@ func (s *Renderer) bindConVars() {
 
 	// Currently broken (texcache is flushed after gpu upload so raw lightmap colour data is unavailable)
 	console.AddCommand("kero_dumplightmap", "Dump lightmap texture to a JPG", "kero_dumplightmap <filepath/filename>", func(options string) error {
-		if s == nil {
-			return nil
+		if s == nil || s.dataScene == nil {
+			return errors.New("kero_dumplightmap: no map loaded")
 		}
 
 		if ok := s.dataScene.TexCache.Find(scene2.LightmapTexturePath); ok != nil {
@@ -653,8 +680,8 @@ func (s *Renderer) bindConVars() {
 		return errors.New("kero_dumplightmap: no lightmap in memory")
 	})
 	console.AddCommand("kero_drawlightmaps", "Renders lightmaps in place of diffuse textures", "kero_drawlightmaps <0|1>", func(options string) error {
-		if s == nil {
-			return nil
+		if s == nil || s.dataScene == nil {
+			return errors.New("kero_drawlightmaps: no map loaded")
 		}
 		if ok := s.dataScene.TexCache.Find(scene2.LightmapTexturePath); ok == nil {
 			return errors.New("kero_drawlightmaps: no lightmap in memory")
