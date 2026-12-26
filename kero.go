@@ -131,18 +131,25 @@ func (kero *Kero) onQuitTyped(e messages.EngineQuitEvent) {
 	window.CurrentWindow().Close()
 }
 
-// collectMemoryStats collects RAM usage statistics
-func (kero *Kero) collectMemoryStats() {
+// readMemStats reads the runtime's memory statistics. It is a variable for tests.
+var readMemStats = runtime.ReadMemStats
+
+// collectMemoryStats collects RAM usage statistics. Reading them stops the world, so they are only read while
+// metrics are collected.
+func collectMemoryStats(collector *metrics.Collector) {
+	if !collector.IsEnabled() {
+		return
+	}
 	var memStats runtime.MemStats
-	runtime.ReadMemStats(&memStats)
+	readMemStats(&memStats)
 
 	// Record heap allocated memory in MB
 	heapAllocMB := float64(memStats.Alloc) / 1024.0 / 1024.0
-	kero.engine.Metrics().RecordValue("memory_heap", heapAllocMB)
+	collector.RecordValue("memory_heap", heapAllocMB)
 
 	// Record total system memory in MB
 	sysTotalMB := float64(memStats.Sys) / 1024.0 / 1024.0
-	kero.engine.Metrics().RecordValue("memory_sys", sysTotalMB)
+	collector.RecordValue("memory_sys", sysTotalMB)
 }
 
 func (kero *Kero) mainLoop() {
@@ -249,7 +256,7 @@ func (kero *Kero) mainLoop() {
 		}
 
 		// Collect memory statistics
-		kero.collectMemoryStats()
+		collectMemoryStats(kero.engine.Metrics())
 	}
 }
 

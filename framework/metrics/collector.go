@@ -25,6 +25,9 @@ type Collector struct {
 
 // NewCollector creates a new metrics collector
 func NewCollector(historySize int) *Collector {
+	if historySize < 1 {
+		historySize = 1
+	}
 	return &Collector{
 		systems:       make(map[string]*SystemMetrics),
 		activeTimings: make(map[string]time.Time),
@@ -47,8 +50,11 @@ func (c *Collector) IsEnabled() bool {
 	return c.enabled
 }
 
-// SetHistorySize changes the history buffer size
+// SetHistorySize changes the history buffer size. Sizes below 1 are ignored, as the buffer could hold nothing.
 func (c *Collector) SetHistorySize(size int) {
+	if size < 1 {
+		return
+	}
 	c.mut.Lock()
 	defer c.mut.Unlock()
 	c.historySize = size
@@ -66,26 +72,24 @@ func (c *Collector) SetHistorySize(size int) {
 
 // StartTiming begins timing a system
 func (c *Collector) StartTiming(systemName string) {
+	c.mut.Lock()
+	defer c.mut.Unlock()
 	if !c.enabled {
 		return
 	}
-
-	c.mut.Lock()
-	defer c.mut.Unlock()
 
 	c.activeTimings[systemName] = time.Now()
 }
 
 // EndTiming ends timing a system and records the duration
 func (c *Collector) EndTiming(systemName string) {
-	if !c.enabled {
-		return
-	}
-
 	endTime := time.Now()
 
 	c.mut.Lock()
 	defer c.mut.Unlock()
+	if !c.enabled {
+		return
+	}
 
 	startTime, exists := c.activeTimings[systemName]
 	if !exists {
@@ -123,12 +127,11 @@ func (c *Collector) EndTiming(systemName string) {
 
 // RecordValue records a value directly without timing (useful for counts, etc.)
 func (c *Collector) RecordValue(systemName string, value float64) {
+	c.mut.Lock()
+	defer c.mut.Unlock()
 	if !c.enabled {
 		return
 	}
-
-	c.mut.Lock()
-	defer c.mut.Unlock()
 
 	// Get or create system metrics
 	metrics, exists := c.systems[systemName]

@@ -125,3 +125,32 @@ func TestCollectorResizeHistory(t *testing.T) {
 		t.Errorf("Expected size 0 after resize, got %d", metrics.size)
 	}
 }
+
+// The performance overlay enables and disables metrics while systems are timed
+func TestCollectorEnabledConcurrently(t *testing.T) {
+	collector := NewCollector(10)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 1000; i++ {
+			collector.SetEnabled(i%2 == 0)
+		}
+	}()
+	for i := 0; i < 1000; i++ {
+		collector.StartTiming("system")
+		collector.EndTiming("system")
+		collector.RecordValue("value", 1)
+	}
+	<-done
+}
+
+func TestCollectorHistoryOfNoSamples(t *testing.T) {
+	collector := NewCollector(0)
+	collector.RecordValue("value", 1)
+	collector.SetHistorySize(0)
+	collector.SetHistorySize(-5)
+	collector.RecordValue("value", 2)
+	if m := collector.GetMetrics("value"); m == nil || m.CurrentValue != 2 || len(m.History) != 1 || m.History[0] != 2 {
+		t.Errorf("got %+v, want the latest value kept", m)
+	}
+}
