@@ -326,7 +326,13 @@ func LoadStaticSceneFromBsp(fs fileSystem,
 }
 
 func generateClusterLeafs(level *graphics.Bsp, visData *vis.Vis) []vis.ClusterLeaf {
-	bspClusters := make([]vis.ClusterLeaf, len(visData.VisibilityLump.Offsets))
+	// There is a cluster for every row of visibility data. A map compiled without vvis has no visibility data, but its
+	// leafs are still in clusters, so as in the engine there are as many clusters as the leafs need.
+	numClusters := len(visData.VisibilityLump.Offsets)
+	for _, leaf := range visData.Leafs {
+		numClusters = max(numClusters, int(leaf.Cluster)+1)
+	}
+	bspClusters := make([]vis.ClusterLeaf, numClusters)
 	//defaultCluster := vis.ClusterLeaf{
 	//	Id: 32767,
 	//}
@@ -360,7 +366,10 @@ func generateClusterLeafs(level *graphics.Bsp, visData *vis.Vis) []vis.ClusterLe
 			bspClusters[bspLeaf.Cluster].SkyVisible = true
 		}
 
-		for _, leafFace := range visData.LeafFaces[bspLeaf.FirstLeafFace : bspLeaf.FirstLeafFace+bspLeaf.NumLeafFaces] {
+		for _, leafFace := range visData.LeafFacesOf(&bspLeaf) {
+			if int(leafFace) >= len(level.Faces()) {
+				continue
+			}
 			face := level.Faces()[leafFace]
 			bspClusters[bspLeaf.Cluster].Faces = append(bspClusters[bspLeaf.Cluster].Faces, face)
 			for v := face.Offset(); v < face.Offset()+face.Length(); v++ {
@@ -410,6 +419,9 @@ func generateClusterLeafs(level *graphics.Bsp, visData *vis.Vis) []vis.ClusterLe
 	// Assign staticprops to clusters
 	for idx, prop := range level.StaticProps {
 		for _, leafId := range prop.LeafList() {
+			if int(leafId) >= len(visData.Leafs) {
+				continue
+			}
 			clusterId := visData.Leafs[leafId].Cluster
 			if clusterId == -1 {
 				//defaultCluster.StaticProps = append(defaultCluster.StaticProps, &baseWorldStaticProps[idx])

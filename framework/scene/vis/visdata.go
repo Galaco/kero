@@ -1,6 +1,7 @@
 package vis
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/galaco/bsp"
@@ -29,6 +30,8 @@ type Vis struct {
 
 	viewPosition    mgl32.Vec3
 	viewCurrentLeaf *lumps.Leaf
+	// everythingVisible is what is visible from a cluster without visibility data, once it has been found
+	everythingVisible *Cluster
 }
 
 // PVSForCluster returns the clusters potentially visible from a cluster. It is empty if the map has no visibility
@@ -49,16 +52,13 @@ func (vis *Vis) PVSForCluster(clusterId int16) []int16 {
 }
 
 // pvsForCluster returns whether each cluster is potentially visible from a cluster. Without visibility data for the
-// cluster, every cluster is visible.
+// cluster, such as on a map that was not compiled with vvis, it returns nil: every cluster is visible.
 func (vis *Vis) pvsForCluster(clusterId int16) []bool {
-	pvs := make([]bool, len(vis.VisibilityLump.Offsets))
 	clusters, ok, err := vis.VisibilityLump.VisibleClusters(int(clusterId), lumps.PVS)
 	if !ok || err != nil {
-		for idx := range pvs {
-			pvs[idx] = true
-		}
-		return pvs
+		return nil
 	}
+	pvs := make([]bool, len(vis.VisibilityLump.Offsets))
 	for _, cluster := range clusters {
 		if cluster < len(pvs) {
 			pvs[cluster] = true
@@ -67,9 +67,15 @@ func (vis *Vis) pvsForCluster(clusterId int16) []bool {
 	return pvs
 }
 
+// GetPVSCacheForCluster returns the leafs and faces potentially visible from a cluster. A cluster of -1 is the
+// cluster of the last position passed to FindCurrentLeaf.
 func (vis *Vis) GetPVSCacheForCluster(clusterId int16) *Cluster {
 	if clusterId == -1 {
-		clusterId = int16(vis.findCurrentLeafIndex(vis.viewPosition))
+		leaf := vis.FindCurrentLeaf(vis.viewPosition)
+		if leaf == nil {
+			return nil
+		}
+		clusterId = leaf.Cluster
 	}
 	for _, cacheEntry := range vis.Cluster {
 		if cacheEntry.ClusterId == clusterId {
@@ -82,6 +88,14 @@ func (vis *Vis) GetPVSCacheForCluster(clusterId int16) *Cluster {
 // Cluster visible data for current cluster
 func (vis *Vis) cachePVSForCluster(clusterId int16) *Cluster {
 	clusterList := vis.pvsForCluster(clusterId)
+
+	// Everything is visible from every cluster without visibility data, so they share the same lists
+	if clusterList == nil && vis.everythingVisible != nil {
+		cache := *vis.everythingVisible
+		cache.ClusterId = clusterId
+		vis.Cluster = append(vis.Cluster, cache)
+		return &cache
+	}
 
 	skyVisible := false
 
@@ -96,7 +110,7 @@ func (vis *Vis) cachePVSForCluster(clusterId int16) *Cluster {
 			skyVisible = true
 		}
 		leafs = append(leafs, uint16(idx))
-		faces = append(faces, vis.LeafFaces[l.FirstLeafFace:l.FirstLeafFace+l.NumLeafFaces]...)
+		faces = append(faces, vis.LeafFacesOf(&l)...)
 	}
 
 	cache := Cluster{
@@ -107,13 +121,26 @@ func (vis *Vis) cachePVSForCluster(clusterId int16) *Cluster {
 	}
 
 	vis.Cluster = append(vis.Cluster, cache)
+	if clusterList == nil {
+		vis.everythingVisible = &cache
+	}
 
 	return &cache
 }
 
-// Determine if a cluster is visible
+// LeafFacesOf returns the indices of the faces in a leaf, or none if the leaf lists faces past the end of the leaf
+// faces lump
+func (vis *Vis) LeafFacesOf(leaf *lumps.Leaf) []uint16 {
+	end := int(leaf.FirstLeafFace) + int(leaf.NumLeafFaces)
+	if end > len(vis.LeafFaces) {
+		return nil
+	}
+	return vis.LeafFaces[leaf.FirstLeafFace:end]
+}
+
+// Determine if a cluster is visible. Every cluster is visible from a cluster without visibility data.
 func (vis *Vis) clusterVisible(pvs *[]bool, leafCluster int16) bool {
-	if leafCluster < 0 {
+	if leafCluster < 0 || *pvs == nil {
 		return true
 	}
 
@@ -124,22 +151,33 @@ func (vis *Vis) clusterVisible(pvs *[]bool, leafCluster int16) bool {
 	return false
 }
 
-// Test if the camera has moved, and find the current leaf if so
+// FindCurrentLeaf returns the leaf a position is in, or nil if the map's tree does not lead to one
 func (vis *Vis) FindCurrentLeaf(position mgl32.Vec3) *lumps.Leaf {
 	vis.viewPosition = position
-	vis.viewCurrentLeaf = &vis.Leafs[vis.findCurrentLeafIndex(position)]
+	vis.viewCurrentLeaf = nil
+	if idx := vis.findCurrentLeafIndex(position); idx >= 0 && int(idx) < len(vis.Leafs) {
+		vis.viewCurrentLeaf = &vis.Leafs[idx]
+	}
 	return vis.viewCurrentLeaf
 }
 
 // Find the index into the leaf array for the leaf the player
-// is inside of
+// is inside of, or -1 if a node or plane the walk reaches is missing
 // Based on: https://bitbucket.org/fallahn/chuf-arc
 func (vis *Vis) findCurrentLeafIndex(position mgl32.Vec3) int32 {
 	i := int32(0)
 
 	//walk the bsp to find the index of the leaf which contains our position
-	for i >= 0 {
-		plane := vis.Planes[vis.Nodes[i].PlaneNum]
+	for steps := 0; i >= 0; steps++ {
+		// A tree with a cycle would never reach a leaf
+		if int(i) >= len(vis.Nodes) || steps > len(vis.Nodes) {
+			return -1
+		}
+		planeNum := vis.Nodes[i].PlaneNum
+		if planeNum < 0 || int(planeNum) >= len(vis.Planes) {
+			return -1
+		}
+		plane := vis.Planes[planeNum]
 
 		//check which side of the plane the position is on so we know which direction to go
 		distance := plane.Normal.X()*position.X() + plane.Normal.Y()*position.Y() + plane.Normal.Z()*position.Z() - plane.Distance
@@ -156,7 +194,8 @@ func (vis *Vis) findCurrentLeafIndex(position mgl32.Vec3) int32 {
 func NewVisFromBSP(file *bsp.File) (*Vis, error) {
 	vis := &Vis{viewPosition: mgl32.Vec3{65536, 65536, 65536}}
 	var err error
-	if vis.VisibilityLump, err = file.Visibility(); err != nil {
+	// A map compiled without vvis has no visibility data, and everything in it is potentially visible
+	if vis.VisibilityLump, err = file.Visibility(); err != nil && !errors.Is(err, bsp.ErrLumpNotFound) {
 		return nil, fmt.Errorf("visibility: %w", err)
 	}
 	if vis.Leafs, err = file.Leaves(); err != nil {
