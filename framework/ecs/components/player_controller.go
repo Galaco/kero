@@ -11,9 +11,6 @@ type PlayerController struct {
 	// Rotation state (in radians)
 	Yaw   float32 // Horizontal rotation (unbounded)
 	Pitch float32 // Vertical rotation (clamped to [-π/2, π/2])
-
-	// Input sensitivity
-	Sensitivity float32 // Mouse sensitivity multiplier
 }
 
 // IsComponent implements the ecs.Component marker interface
@@ -25,11 +22,10 @@ func init() {
 }
 
 // NewPlayerController creates a PlayerController component with default values
-func NewPlayerController(playerIndex int, yaw float32, sensitivity float32) PlayerController {
+func NewPlayerController(playerIndex int, yaw float32) PlayerController {
 	return PlayerController{
 		PlayerIndex: playerIndex,
 		Yaw:         yaw,
 		Pitch:       0,
-		Sensitivity: sensitivity,
 	}
 }

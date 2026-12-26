@@ -356,11 +356,7 @@ func (s *Scene) spawnECSPlayer(playerCenterPos mgl32.Vec3, spawnYaw float32) {
 	ecs.AddComponent(world, playerEntity, transform)
 
 	// PlayerController component
-	sens := console.GetConvarFloat("m_sensitivity")
-	if sens <= 0 {
-		sens = input.DefaultMouseSensitivity
-	}
-	controller := components.NewPlayerController(0, spawnYaw, sens)
+	controller := components.NewPlayerController(0, spawnYaw)
 	ecs.AddComponent(world, playerEntity, controller)
 
 	// CharacterMovement component
