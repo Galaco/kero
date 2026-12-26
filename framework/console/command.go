@@ -60,9 +60,12 @@ func GetCommandList(prefix string) []string {
 // If not found as a command, it checks if it's a convar and attempts to set its value.
 func ExecuteCommand(input string) (err error) {
 	defer func() {
+		// A command can panic with any value, not only an error
 		if e := recover(); e != nil {
-			PrintString(LevelError, e.(error).Error())
-			err = e.(error)
+			if err, _ = e.(error); err == nil {
+				err = fmt.Errorf("%v", e)
+			}
+			PrintString(LevelError, err.Error())
 		}
 	}()
 

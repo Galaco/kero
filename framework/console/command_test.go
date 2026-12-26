@@ -128,3 +128,20 @@ func TestExecuteCommandWithBooleanConvarAndInt(t *testing.T) {
 		t.Error("Expected true (unchanged) after executing 'test_bool_cmd 2'")
 	}
 }
+
+func TestExecuteCommandRecoversFromPanics(t *testing.T) {
+	AddCommand("panics_with_string", "", "", func(options string) error {
+		panic("not an error")
+	})
+	AddCommand("panics_with_error", "", "", func(options string) error {
+		var m map[string]int
+		m["nil map"] = 1
+		return nil
+	})
+
+	for _, command := range []string{"panics_with_string", "panics_with_error"} {
+		if err := ExecuteCommand(command); err == nil {
+			t.Errorf("%s: expected the panic to be returned as an error", command)
+		}
+	}
+}

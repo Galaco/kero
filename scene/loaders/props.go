@@ -124,22 +124,21 @@ func asyncLoadProps(fs graphics.VirtualFileSystem, propPaths []string) map[strin
 	waitGroup := sync.WaitGroup{}
 
 	asyncLoadProp := func(path string) {
-		defer func(path string) {
+		defer waitGroup.Done()
+		// A malformed model can make the parser panic, with any value. Unrecovered, it would end the program.
+		defer func() {
 			if e := recover(); e != nil {
-				waitGroup.Done()
-				console.PrintString(console.LevelError, fmt.Sprintf("Error loading prop '%s': %s", path, e.(error).Error()))
+				console.PrintString(console.LevelError, fmt.Sprintf("Error loading prop '%s': %v", path, e))
 			}
-		}(path)
+		}()
 		prop, err := graphics.LoadProp(path, fs)
 		if err != nil {
-			waitGroup.Done()
 			console.PrintString(console.LevelError, fmt.Sprintf("Error loading prop '%s': %s", path, err.Error()))
 			return
 		}
 		propMapMutex.Lock()
 		propMap[path] = prop
 		propMapMutex.Unlock()
-		waitGroup.Done()
 	}
 
 	waitGroup.Add(len(propPaths))

@@ -1,6 +1,7 @@
 package graphics
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/galaco/vmt"
@@ -60,8 +61,9 @@ func NewMaterial(filePath string) *Material {
 
 func LoadMaterial(fs VirtualFileSystem, filePath string) (mat *Material, err error) {
 	defer func() {
+		// A malformed material can make the parser panic, with any value
 		if e := recover(); e != nil {
-			err = e.(error)
+			mat, err = nil, fmt.Errorf("material %s: %v", filePath, e)
 		}
 	}()
 	rawProps, err := vmt.FromFilesystem(filePath, fs, vmt.NewProperties())
