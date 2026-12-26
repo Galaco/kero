@@ -1,11 +1,12 @@
 package collision
 
 import (
-	"github.com/galaco/kero/framework/scene"
-	"github.com/galaco/kero/framework/scene/vis"
-	"github.com/go-gl/mathgl/mgl32"
 	"math"
-	"sort"
+
+	"github.com/galaco/kero/framework/graphics"
+	"github.com/galaco/kero/framework/graphics/mesh"
+	"github.com/galaco/kero/framework/scene"
+	"github.com/go-gl/mathgl/mgl32"
 )
 
 type RayCastResult struct {
@@ -17,56 +18,78 @@ type RayCastResult struct {
 type Ray struct {
 }
 
+// TraceRayBetween returns where the line from origin to destination first hits the world, if it does
 func TraceRayBetween(scene *scene.StaticScene, origin mgl32.Vec3, destination mgl32.Vec3) RayCastResult {
-	return TraceRay(scene, origin, destination.Sub(origin))
+	r := TraceRay(scene, origin, destination.Sub(origin))
+	// Past the destination is not between the two
+	if r.Hit && r.T > 1 {
+		return RayCastResult{}
+	}
+	return r
 }
 
+// TraceRay returns where a ray first hits the world's faces and displacements, if it does. T is the distance along
+// the ray in multiples of direction.
 func TraceRay(scene *scene.StaticScene, origin mgl32.Vec3, direction mgl32.Vec3) (r RayCastResult) {
-	// Step 1: Determine leafs that the ray intersects
-	intersectedLeafs := make([]*vis.ClusterLeaf, 0)
-	for idx, l := range scene.ClusterLeafs {
-		if r := RayIntersectsAxisAlignedBoundingBox(origin, direction, l.Mins, l.Maxs); r.Hit == true {
-			intersectedLeafs = append(intersectedLeafs, &scene.ClusterLeafs[idx])
+	worldMesh := scene.RawBsp.Mesh()
+	var dispFaces []int
+	var displacementMesh mesh.Mesh
+	if scene.RawBsp.DisplacementMesh() != nil {
+		dispFaces = scene.RawBsp.DispFaces()
+		displacementMesh = scene.RawBsp.DisplacementMesh()
+	}
+
+	for idx := range scene.ClusterLeafs {
+		cluster := &scene.ClusterLeafs[idx]
+		if !RayIntersectsAxisAlignedBoundingBox(origin, direction, cluster.Mins, cluster.Maxs).Hit {
+			continue
+		}
+		// Faces can be in more than one cluster, but the nearest hit is the same however often a face is tested
+		for faceIdx := range cluster.Faces {
+			r = nearest(r, rayIntersectsFace(origin, direction, worldMesh, &cluster.Faces[faceIdx]))
+		}
+		for _, dispIdx := range cluster.DispFaces {
+			if dispIdx < len(dispFaces) && dispFaces[dispIdx] < len(scene.RawBsp.Faces()) {
+				r = nearest(r, rayIntersectsFace(origin, direction, displacementMesh, &scene.RawBsp.Faces()[dispFaces[dispIdx]]))
+			}
 		}
 	}
-	// Step 2: Sort by closeness to the origin
-	sort.Slice(intersectedLeafs, func(i, j int) bool {
-		return intersectedLeafs[i].Origin.Sub(origin).Len() < intersectedLeafs[j].Origin.Sub(origin).Len()
-	})
-	// Step 3: Find all faces within leafs that intersect
-	var verts []float32
+
+	return r
+}
+
+// nearest returns whichever of two results hits nearest the ray's origin
+func nearest(a, b RayCastResult) RayCastResult {
+	if !b.Hit || (a.Hit && a.T <= b.T) {
+		return a
+	}
+	return b
+}
+
+// rayIntersectsFace returns where a ray first hits one of the triangles a face is drawn with
+func rayIntersectsFace(origin, direction mgl32.Vec3, faceMesh mesh.Mesh, face *graphics.BspFace) (r RayCastResult) {
+	vertices := faceMesh.Vertices()
+	indices := faceMesh.Indices()
+	end := face.Offset() + face.Length()
+	if end > len(indices) {
+		return r
+	}
+
 	var triangle [3]mgl32.Vec3
-	for _, l := range intersectedLeafs {
-		for _, f := range l.Faces {
-			verts = scene.RawBsp.Mesh().Vertices()[f.Offset() : f.Offset()+f.Length()]
-			if len(verts) < 9 {
-				// Something is broken here; how can a triangle not have 3 verts?
-				continue
+	for i := face.Offset(); i+2 < end; i += 3 {
+		valid := true
+		for corner := 0; corner < 3; corner++ {
+			v := int(indices[i+corner]) * 3
+			if v+2 >= len(vertices) {
+				valid = false
+				break
 			}
-			triangle = [3]mgl32.Vec3{
-				{
-					verts[0],
-					verts[1],
-					verts[2],
-				},
-				{
-					verts[3],
-					verts[4],
-					verts[5],
-				},
-				{
-					verts[6],
-					verts[7],
-					verts[8],
-				},
-			}
-
-			if r = RayIntersectsTriangle(origin, direction, triangle); r.Hit == true {
-				return r
-			}
+			triangle[corner] = mgl32.Vec3{vertices[v], vertices[v+1], vertices[v+2]}
+		}
+		if valid {
+			r = nearest(r, RayIntersectsTriangle(origin, direction, triangle))
 		}
 	}
-
 	return r
 }
 
@@ -115,7 +138,7 @@ func RayIntersectsAxisAlignedBoundingBox(origin, direction, min, max mgl32.Vec3)
 
 	r.Hit = true
 	r.T = t_result
-	r.Point = origin.Add(direction).Mul(float32(t_result))
+	r.Point = origin.Add(direction.Mul(float32(t_result)))
 	//	outResult->t = t_result;
 	//	outResult->hit = true;
 
@@ -172,6 +195,7 @@ func RayIntersectsTriangle(rayOrigin mgl32.Vec3, rayVector mgl32.Vec3, inTriangl
 
 	if t > mollerTrumboreEpsilon { // ray intersection
 		r.Hit = true
+		r.T = float64(t)
 		r.Point = rayOrigin.Add(rayVector.Mul(t))
 		return r
 	} else { // This means that there is a line intersection but not a ray intersection.
