@@ -3,7 +3,9 @@ package physics
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"github.com/galaco/bsp"
 	"github.com/galaco/bsp/lumps"
@@ -30,50 +32,31 @@ func generateBspCollisionMesh(scene *scene.StaticScene) *bspCollisionMesh {
 		var planes []lumps.Plane
 		if brushSides, err = file.BrushSides(); err == nil {
 			if planes, err = file.Planes(); err == nil {
-				return newBspCollisionMesh(brushes, brushSides, planes)
+				collisionMesh, err := newBspCollisionMesh(brushes, brushSides, planes)
+				if err != nil {
+					console.PrintString(console.LevelError, fmt.Sprintf("Some BSP brushes are malformed and have no collision: %s", err))
+				}
+				return collisionMesh
 			}
 		}
 	}
 	console.PrintString(console.LevelError, fmt.Sprintf("Failed to read BSP brushes, the world will have no collision: %s", err))
-	return newBspCollisionMesh(nil, nil, nil)
+	collisionMesh, _ := newBspCollisionMesh(nil, nil, nil)
+	return collisionMesh
 }
 
-func newBspCollisionMesh(brushes []lumps.Brush, brushSides []lumps.BrushSide, planes []lumps.Plane) *bspCollisionMesh {
-
-	wg := sync.WaitGroup{}
-
-	verts := make([][]mgl32.Vec3, len(brushes))
-	wg.Add(len(brushes))
-
-	asyncVertsFromPlanes := func(b *lumps.Brush, idx int) {
-		if b.Contents&bsp.CONTENTS_SOLID <= 0 || b.NumSides < 1 {
-			wg.Done()
-			return
-		}
-		planeNormals := make([]lumps.Plane, b.NumSides)
-
-		for i, side := range brushSides[b.FirstSide : b.FirstSide+b.NumSides] {
-			planeNormals[i] = planes[side.PlaneNum]
-		}
-
-		verts[idx] = getVerticesFromPlaneEquations(planeNormals)
-
-		wg.Done()
-	}
-
-	for idx := range brushes {
-		go asyncVertsFromPlanes(&brushes[idx], idx)
-	}
-
-	wg.Wait()
+// newBspCollisionMesh builds a convex hull for every solid brush. Brushes that cannot be built are left out, and
+// reported in the returned error alongside the mesh of every other brush.
+func newBspCollisionMesh(brushes []lumps.Brush, brushSides []lumps.BrushSide, planes []lumps.Plane) (*bspCollisionMesh, error) {
+	verts, err := brushHullVertices(brushes, brushSides, planes)
 
 	// Create compound shape to hold all brush convex hulls
 	compoundShape := bullet.BulletNewCompoundShape()
 	brushShapes := make([]bullet.BulletCollisionShapeHandle, 0)
 	debugVertices := make([]mgl32.Vec3, 0)
 
-	for idx := range brushes {
-		if verts[idx] == nil || len(verts[idx]) == 0 {
+	for idx := range verts {
+		if len(verts[idx]) == 0 {
 			continue
 		}
 
@@ -94,6 +77,87 @@ func newBspCollisionMesh(brushes []lumps.Brush, brushSides []lumps.BrushSide, pl
 		brushShapes:      brushShapes,
 		compoundShape:    compoundShape,
 		RigidBodyHandles: bullet.NewRigidBody(0, compoundShape),
+	}, err
+}
+
+// maxBrushSides is the most sides a brush may have for its hull to be built. vbsp refuses brushes with more than
+// 128 sides (MAX_BRUSH_SIDES), bevels included; building a hull is quartic in the number of sides, so a malformed
+// brush that claims thousands of them would otherwise stall loading indefinitely.
+const maxBrushSides = 256
+
+// brushPlanes returns the planes that bound a brush, or an error if the brush refers to brush sides or planes
+// outside their lumps.
+func brushPlanes(brush lumps.Brush, brushSides []lumps.BrushSide, planes []lumps.Plane) ([]lumps.Plane, error) {
+	first, count := int64(brush.FirstSide), int64(brush.NumSides)
+	if first < 0 || count < 0 || first+count > int64(len(brushSides)) {
+		return nil, fmt.Errorf("sides %d to %d are outside the %d brush sides", first, first+count, len(brushSides))
+	}
+	if count > maxBrushSides {
+		return nil, fmt.Errorf("%d sides is more than the %d allowed", count, maxBrushSides)
+	}
+	bounds := make([]lumps.Plane, count)
+	for i, side := range brushSides[first : first+count] {
+		if int(side.PlaneNum) >= len(planes) {
+			return nil, fmt.Errorf("side %d uses plane %d of %d", first+int64(i), side.PlaneNum, len(planes))
+		}
+		bounds[i] = planes[side.PlaneNum]
+	}
+	return bounds, nil
+}
+
+// brushHullVertices returns the vertices of the hull of every solid brush, indexed as brushes is. It is computed on
+// several goroutines, as a map has thousands of brushes; malformed brushes are left without vertices and reported
+// in the returned error instead of crashing the process from a goroutine nobody can recover.
+func brushHullVertices(brushes []lumps.Brush, brushSides []lumps.BrushSide, planes []lumps.Plane) ([][]mgl32.Vec3, error) {
+	verts := make([][]mgl32.Vec3, len(brushes))
+	brushErrors := make([]error, len(brushes))
+
+	hull := func(idx int) {
+		defer func() {
+			if r := recover(); r != nil {
+				verts[idx] = nil
+				brushErrors[idx] = fmt.Errorf("brush %d: %v", idx, r)
+			}
+		}()
+		brush := brushes[idx]
+		if brush.Contents&bsp.CONTENTS_SOLID <= 0 || brush.NumSides < 1 {
+			return
+		}
+		bounds, err := brushPlanes(brush, brushSides, planes)
+		if err != nil {
+			brushErrors[idx] = fmt.Errorf("brush %d: %w", idx, err)
+			return
+		}
+		verts[idx] = getVerticesFromPlaneEquations(bounds)
+	}
+
+	var next atomic.Int64
+	workers := min(runtime.GOMAXPROCS(0), len(brushes))
+	wg := sync.WaitGroup{}
+	wg.Add(workers)
+	for range workers {
+		go func() {
+			defer wg.Done()
+			for idx := int(next.Add(1) - 1); idx < len(brushes); idx = int(next.Add(1) - 1) {
+				hull(idx)
+			}
+		}()
+	}
+	wg.Wait()
+
+	var malformed []error
+	for _, err := range brushErrors {
+		if err != nil {
+			malformed = append(malformed, err)
+		}
+	}
+	switch {
+	case len(malformed) == 0:
+		return verts, nil
+	case len(malformed) == 1:
+		return verts, malformed[0]
+	default:
+		return verts, fmt.Errorf("%d malformed brushes, the first: %w", len(malformed), malformed[0])
 	}
 }
 

@@ -87,6 +87,12 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 		return nil, nil, ctx.Err()
 	}
 
+	// Physics builds its collision hulls from the brushes, and cannot fail the load once it has started
+	if err := validateBrushes(file); err != nil {
+		reportProgress(eventBus, messages.LoadingProgressStateError)
+		return nil, nil, fmt.Errorf("malformed BSP: %w", err)
+	}
+
 	pak, err := file.Pakfile()
 	if err != nil {
 		console.PrintString(console.LevelWarning, fmt.Sprintf("Failed to read pakfile: %s", err))
@@ -138,6 +144,35 @@ func LoadBspMapWithContext(ctx context.Context, fs filesystem.FileSystem, eventB
 // queued for the main thread to dispatch, rather than dispatched to listeners on this one.
 func reportProgress(eventBus *event.Dispatcher, state int) {
 	event.DispatchTypedDeferred(eventBus, event.PhasePostUpdate, messages.LoadingLevelProgressEvent{State: state})
+}
+
+// validateBrushes checks that every brush's sides, and every brush side's plane, are in their lumps. A map without
+// readable brushes passes: it loads without world collision, as physics reports.
+func validateBrushes(file *bsp.File) error {
+	brushes, err := file.Brushes()
+	if err != nil {
+		return nil
+	}
+	sides, err := file.BrushSides()
+	if err != nil {
+		return nil
+	}
+	planes, err := file.Planes()
+	if err != nil {
+		return nil
+	}
+	for i, brush := range brushes {
+		first, count := int64(brush.FirstSide), int64(brush.NumSides)
+		if first < 0 || count < 0 || first+count > int64(len(sides)) {
+			return fmt.Errorf("brush %d has sides %d to %d, outside the %d brush sides", i, first, first+count, len(sides))
+		}
+	}
+	for i, side := range sides {
+		if int(side.PlaneNum) >= len(planes) {
+			return fmt.Errorf("brush side %d uses plane %d of %d", i, side.PlaneNum, len(planes))
+		}
+	}
+	return nil
 }
 
 type bspstructs struct {
