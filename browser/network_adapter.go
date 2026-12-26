@@ -46,17 +46,14 @@ func (a *RealNetworkAdapter) QueryServerInfo(address string) (*ServerInfo, error
 	}
 	defer client.Disconnect()
 
-	// Measure ping
-	startTime := time.Now()
-
 	// Query server info
 	networkInfo, err := client.QueryServerInfo()
 	if err != nil {
 		return nil, fmt.Errorf("failed to query %s: %w", address, err)
 	}
 
-	// Calculate ping
-	ping := int(time.Since(startTime).Milliseconds())
+	// The round trip of the request that was answered, without a challenge's
+	ping := int(client.Ping().Milliseconds())
 
 	// Convert network response to browser domain model
 	browserInfo := convertToBrowserInfo(address, networkInfo, ping)

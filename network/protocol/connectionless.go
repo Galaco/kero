@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 )
 
 // Connectionless packet header (4 bytes of 0xFF)
@@ -140,7 +141,7 @@ func (r *PacketReader) ReadByte() (byte, error) {
 
 // ReadBytes reads n bytes
 func (r *PacketReader) ReadBytes(n int) ([]byte, error) {
-	if r.offset+n > len(r.data) {
+	if n < 0 || n > len(r.data)-r.offset {
 		return nil, errors.New("packet reader: not enough bytes")
 	}
 	bytes := r.data[r.offset : r.offset+n]
@@ -204,8 +205,7 @@ func (r *PacketReader) ReadFloat32() (float32, error) {
 	if err != nil {
 		return 0, err
 	}
-	bits := binary.LittleEndian.Uint32(bytes)
-	return float32(bits), nil
+	return math.Float32frombits(binary.LittleEndian.Uint32(bytes)), nil
 }
 
 // Remaining returns the number of unread bytes
@@ -230,9 +230,9 @@ func NewPacketWriter() *PacketWriter {
 	}
 }
 
-// WriteByte writes a single byte
-func (w *PacketWriter) WriteByte(b byte) {
-	w.buf.WriteByte(b)
+// WriteByte writes a single byte. It never fails; the error is there to satisfy io.ByteWriter.
+func (w *PacketWriter) WriteByte(b byte) error {
+	return w.buf.WriteByte(b)
 }
 
 // WriteBytes writes a byte slice
@@ -277,7 +277,7 @@ func (w *PacketWriter) WriteInt32(v int32) {
 
 // WriteFloat32 writes a 32-bit float (little endian)
 func (w *PacketWriter) WriteFloat32(v float32) {
-	w.WriteUint32(uint32(v))
+	w.WriteUint32(math.Float32bits(v))
 }
 
 // Bytes returns the written bytes

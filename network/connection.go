@@ -1,6 +1,7 @@
 package network
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"time"
@@ -11,6 +12,7 @@ type Connection struct {
 	conn       *net.UDPConn
 	serverAddr *net.UDPAddr
 	timeout    time.Duration
+	buffer     []byte
 }
 
 // NewConnection creates a new UDP connection to a server
@@ -44,27 +46,35 @@ func (c *Connection) Send(data []byte) error {
 	return nil
 }
 
+// maxDatagramSize is the largest UDP payload, so a datagram is never truncated to fit the buffer
+const maxDatagramSize = 65535
+
 // Receive receives raw bytes from the server
 // Returns the received data or an error if timeout occurs
 func (c *Connection) Receive() ([]byte, error) {
-	// Set read deadline
-	if err := c.conn.SetReadDeadline(time.Now().Add(c.timeout)); err != nil {
+	return c.ReceiveBefore(time.Now().Add(c.timeout))
+}
+
+// ReceiveBefore receives one datagram from the server, waiting no later than deadline
+func (c *Connection) ReceiveBefore(deadline time.Time) ([]byte, error) {
+	if err := c.conn.SetReadDeadline(deadline); err != nil {
 		return nil, fmt.Errorf("failed to set read deadline: %w", err)
 	}
 
-	// Buffer for receiving (max UDP packet size)
-	buffer := make([]byte, 1500)
+	if c.buffer == nil {
+		c.buffer = make([]byte, maxDatagramSize)
+	}
 
 	// Use Read() for connected UDP sockets (more idiomatic than ReadFromUDP)
-	n, err := c.conn.Read(buffer)
+	n, err := c.conn.Read(c.buffer)
 	if err != nil {
 		if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
-			return nil, fmt.Errorf("receive timeout after %v", c.timeout)
+			return nil, errors.New("receive timed out")
 		}
 		return nil, fmt.Errorf("failed to receive packet: %w", err)
 	}
 
-	return buffer[:n], nil
+	return append([]byte(nil), c.buffer[:n]...), nil
 }
 
 // SendAndReceive sends a packet and waits for a response

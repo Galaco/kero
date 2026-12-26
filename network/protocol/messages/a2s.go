@@ -16,7 +16,9 @@ type ServerType byte
 const (
 	ServerTypeLinux   ServerType = 'l'
 	ServerTypeWindows ServerType = 'w'
-	ServerTypeMac     ServerType = 'm' // or 'o' for Mac
+	ServerTypeMac     ServerType = 'm'
+	// ServerTypeMacOld is how some servers identify Mac
+	ServerTypeMacOld ServerType = 'o'
 )
 
 func (st ServerType) String() string {
@@ -25,7 +27,7 @@ func (st ServerType) String() string {
 		return "Linux"
 	case ServerTypeWindows:
 		return "Windows"
-	case ServerTypeMac:
+	case ServerTypeMac, ServerTypeMacOld:
 		return "Mac"
 	default:
 		return fmt.Sprintf("Unknown(%c)", byte(st))
@@ -37,8 +39,9 @@ type ServerEnvironment byte
 
 const (
 	ServerEnvDedicated ServerEnvironment = 'd'
-	ServerEnvLocal     ServerEnvironment = 'l'
-	ServerEnvSourceTV  ServerEnvironment = 'p'
+	// ServerEnvLocal is a listen server: one hosted by a player's game client
+	ServerEnvLocal    ServerEnvironment = 'l'
+	ServerEnvSourceTV ServerEnvironment = 'p'
 )
 
 func (se ServerEnvironment) String() string {
@@ -46,7 +49,7 @@ func (se ServerEnvironment) String() string {
 	case ServerEnvDedicated:
 		return "Dedicated"
 	case ServerEnvLocal:
-		return "Local"
+		return "Listen"
 	case ServerEnvSourceTV:
 		return "SourceTV"
 	default:
@@ -59,6 +62,17 @@ func (se ServerEnvironment) String() string {
 func A2S_INFO_Request() *protocol.ConnectionlessPacket {
 	writer := protocol.NewPacketWriter()
 	writer.WriteBytes([]byte(A2S_INFO_PAYLOAD))
+
+	return protocol.NewConnectionlessPacket(protocol.A2S_INFO, writer.Bytes())
+}
+
+// A2S_INFO_RequestWithChallenge creates an A2S_INFO query packet that answers a server's S2C_CHALLENGE. Servers
+// updated since December 2020 reply to a plain A2S_INFO request with a challenge, and only send their information
+// once the request is repeated with the challenge appended.
+func A2S_INFO_RequestWithChallenge(challenge int32) *protocol.ConnectionlessPacket {
+	writer := protocol.NewPacketWriter()
+	writer.WriteBytes([]byte(A2S_INFO_PAYLOAD))
+	writer.WriteInt32(challenge)
 
 	return protocol.NewConnectionlessPacket(protocol.A2S_INFO, writer.Bytes())
 }
@@ -165,19 +179,18 @@ func ParseA2S_INFO_Response(packet *protocol.ConnectionlessPacket) (*A2S_INFO_Re
 		return nil, fmt.Errorf("failed to read bot count: %w", err)
 	}
 
-	// Read server type
-	serverTypeByte, err := reader.ReadByte()
-	if err != nil {
-		return nil, fmt.Errorf("failed to read server type: %w", err)
-	}
-	info.ServerType = ServerType(serverTypeByte)
-
-	// Read environment
+	// Whether the server is dedicated, a listen server or a SourceTV relay comes first, then its operating system
 	envByte, err := reader.ReadByte()
 	if err != nil {
 		return nil, fmt.Errorf("failed to read environment: %w", err)
 	}
 	info.Environment = ServerEnvironment(envByte)
+
+	serverTypeByte, err := reader.ReadByte()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read server type: %w", err)
+	}
+	info.ServerType = ServerType(serverTypeByte)
 
 	// Read visibility (password)
 	visibilityByte, err := reader.ReadByte()

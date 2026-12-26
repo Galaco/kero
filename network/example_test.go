@@ -2,7 +2,6 @@ package network_test
 
 import (
 	"fmt"
-	"testing"
 	"time"
 
 	"github.com/galaco/kero/network"
@@ -89,11 +88,4 @@ func ExampleClient_QueryRules() {
 	for name, value := range rules.Rules {
 		fmt.Printf("  %s = %s\n", name, value)
 	}
-}
-
-// TestConnectionlessPacketParsing tests the basic packet parsing
-func TestConnectionlessPacketParsing(t *testing.T) {
-	// This test doesn't require a live server - it tests packet parsing logic
-	// We'll add actual tests once we have some recorded packet data
-	t.Skip("Skipping - requires recorded packet data for testing")
 }
