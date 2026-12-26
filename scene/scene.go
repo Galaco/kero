@@ -2,6 +2,7 @@ package scene
 
 import (
 	"context"
+	"errors"
 	"github.com/galaco/kero/framework/console"
 	"github.com/galaco/kero/framework/ecs"
 	"github.com/galaco/kero/framework/ecs/components"
@@ -55,17 +56,22 @@ func (s *Scene) Initialize() {
 	event.RegisterTypedEvent(s.inputMiddleware.EventBus(), s.onMouseMoveTyped)
 	event.RegisterTypedEvent(s.eventBus, s.onChangeLevelTyped)
 	// TODO Phase 2: Add event listener for physics world ready to initialize player collision
-	event.RegisterTypedEvent(s.eventBus, func(e messages.EngineDisconnectEvent) {
-		s.sceneManager.CloseCurrentScene()
-		s.despawnPlayer()
-		s.dataScene = nil // Clear the scene reference so IsLevelLoaded() returns false
+	event.RegisterTypedEvent(s.eventBus, s.onDisconnectTyped)
+}
 
-		// Reset input capture state and unlock mouse
+// onDisconnectTyped unloads the level. Every system that holds part of a level releases it on this event.
+func (s *Scene) onDisconnectTyped(e messages.EngineDisconnectEvent) {
+	s.sceneManager.CloseCurrentScene()
+	s.despawnPlayer()
+	s.dataScene = nil // Clear the scene reference so IsLevelLoaded() returns false
+
+	// Reset input capture state and unlock the mouse, which is only locked while input is captured
+	if s.listenToInput {
 		s.listenToInput = false
 		input.Mouse().UnlockMousePosition()
+	}
 
-		runtime.GC()
-	})
+	runtime.GC()
 }
 
 func (s *Scene) Update(dt float64) {
@@ -76,8 +82,13 @@ func (s *Scene) Update(dt float64) {
 			s.isLoading = false
 
 			if result.err != nil {
-				// Handle error/cancellation
-				console.PrintString(console.LevelError, result.err.Error())
+				// Handle error/cancellation. The previous level was unloaded when this load started, so there is
+				// no level now.
+				if errors.Is(result.err, context.Canceled) {
+					console.PrintString(console.LevelInfo, "Map load cancelled")
+				} else {
+					console.PrintString(console.LevelError, result.err.Error())
+				}
 				event.DispatchTyped(s.eventBus, messages.LoadingLevelProgressEvent{
 					State: messages.LoadingProgressStateError,
 				})
@@ -184,10 +195,12 @@ func (s *Scene) onChangeLevelTyped(e messages.ChangeLevelEvent) {
 		return
 	}
 
+	// Unload the current level everywhere before loading the next, as Source's map command does. The renderer,
+	// physics and scene manager would otherwise each keep part of it, so a load that failed or was cancelled
+	// left the old map drawn with no physics or player, and a menu that could not be closed. This also frees
+	// the old level before the new one is read, instead of holding both at once.
 	if s.dataScene != nil {
-		// Cleanup old scene
-		s.despawnPlayer()
-		s.dataScene = nil
+		event.DispatchTyped(s.eventBus, messages.EngineDisconnectEvent{})
 	}
 
 	// Mark as loading

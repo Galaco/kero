@@ -127,6 +127,10 @@ func (s *Gui) onLoadingLevelProgressTyped(e messages.LoadingLevelProgressEvent) 
 	if e.State == messages.LoadingProgressStateError ||
 		e.State == messages.LoadingProgressStateFinished {
 		modalLayer.Visible = false
+		// A failed or cancelled load leaves no level loaded, so the menu is all there is to show
+		if e.State == messages.LoadingProgressStateError {
+			s.layers[layer.LayerMenu].Visible = true
+		}
 	} else {
 		modalLayer.Visible = true
 	}
