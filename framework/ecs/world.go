@@ -9,8 +9,7 @@ import (
 type World struct {
 	// Entity management
 	entities     []EntityEntry
-	freeEntities []Entity
-	nextEntityID uint64
+	freeEntities []uint32 // Indices of destroyed entities, to reuse
 	entityMu     sync.RWMutex
 
 	// Component storages (type-erased map)
@@ -43,19 +42,20 @@ func (w *World) CreateEntity() Entity {
 	w.entityMu.Lock()
 	defer w.entityMu.Unlock()
 
-	// Reuse freed entity IDs
+	// Reuse the index of a destroyed entity, in a new generation so handles to the old entity stay dead
 	if len(w.freeEntities) > 0 {
-		entity := w.freeEntities[len(w.freeEntities)-1]
+		index := w.freeEntities[len(w.freeEntities)-1]
 		w.freeEntities = w.freeEntities[:len(w.freeEntities)-1]
 
-		entry := &w.entities[entity]
+		entry := &w.entities[index]
 		entry.Alive = true
 		entry.Generation++
-		return entity
+		entry.ID = newEntity(index, entry.Generation)
+		return entry.ID
 	}
 
 	// Allocate new entity (use slice index as entity ID)
-	entityID := Entity(len(w.entities))
+	entityID := newEntity(uint32(len(w.entities)), 0)
 	w.entities = append(w.entities, EntityEntry{
 		ID:         entityID,
 		Generation: 0,
@@ -65,17 +65,19 @@ func (w *World) CreateEntity() Entity {
 	return entityID
 }
 
-// DestroyEntity removes an entity and all its components
+// DestroyEntity removes an entity and all its components. Destroying an entity that is already destroyed does
+// nothing, even if its index has since been reused.
 func (w *World) DestroyEntity(entity Entity) {
 	w.entityMu.Lock()
 	defer w.entityMu.Unlock()
 
-	if entity >= Entity(len(w.entities)) || !w.entities[entity].Alive {
+	if !w.isAliveLocked(entity) {
 		return
 	}
 
-	w.entities[entity].Alive = false
-	w.freeEntities = append(w.freeEntities, entity)
+	index := entity.Index()
+	w.entities[index].Alive = false
+	w.freeEntities = append(w.freeEntities, index)
 
 	// Remove all components from all storages
 	w.storageMu.RLock()
@@ -89,15 +91,22 @@ func (w *World) DestroyEntity(entity Entity) {
 	}
 }
 
-// IsAlive checks if an entity is currently valid
+// IsAlive checks if an entity is currently valid: it was created, has not been destroyed, and is not a handle to an
+// earlier entity whose index has been reused.
 func (w *World) IsAlive(entity Entity) bool {
 	w.entityMu.RLock()
 	defer w.entityMu.RUnlock()
+	return w.isAliveLocked(entity)
+}
 
-	if entity >= Entity(len(w.entities)) {
+// isAliveLocked is IsAlive, for callers holding entityMu
+func (w *World) isAliveLocked(entity Entity) bool {
+	index := entity.Index()
+	if int(index) >= len(w.entities) {
 		return false
 	}
-	return w.entities[entity].Alive
+	entry := &w.entities[index]
+	return entry.Alive && entry.ID == entity
 }
 
 // EntityCount returns the number of alive entities
@@ -116,10 +125,14 @@ func (w *World) EntityCount() int {
 
 // AddComponent adds a component to an entity.
 // This is a free function to support generic type parameters.
+// Nothing is added to an entity that is not alive, as nothing would ever remove it.
 func AddComponent[T Component](w *World, entity Entity, component T) {
 	componentType := GetComponentType[T]()
 	if componentType == ComponentTypeInvalid {
 		panic("component type not registered")
+	}
+	if !w.IsAlive(entity) {
+		return
 	}
 
 	storage := getOrCreateStorage[T](w, componentType)
@@ -200,18 +213,16 @@ func (w *World) getStorageByType(componentType ComponentType) interface{} {
 	return w.storages[componentType]
 }
 
-// Clear removes all entities and components
+// Clear removes all entities and components. Every entity's index is kept to be reused in a new generation, so
+// handles from before the clear stay dead.
 func (w *World) Clear() {
 	w.entityMu.Lock()
-	// Reset to just the null entity at index 0
-	w.entities = w.entities[:1]
-	w.entities[0] = EntityEntry{
-		ID:         NullEntity,
-		Generation: 0,
-		Alive:      false,
-	}
 	w.freeEntities = w.freeEntities[:0]
-	w.nextEntityID = 0
+	// Reuse the lowest indices first, as a new world would
+	for index := len(w.entities) - 1; index > 0; index-- {
+		w.entities[index].Alive = false
+		w.freeEntities = append(w.freeEntities, uint32(index))
+	}
 	w.entityMu.Unlock()
 
 	w.storageMu.Lock()

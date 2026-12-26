@@ -40,8 +40,78 @@ func TestEntityReuse(t *testing.T) {
 
 	entity2 := world.CreateEntity()
 
-	if entity1 != entity2 {
+	if entity1.Index() != entity2.Index() {
 		t.Error("Entity IDs not reused properly")
+	}
+	if entity1 == entity2 || entity2.Generation() != entity1.Generation()+1 {
+		t.Errorf("got handle %#x for the entity reusing %#x, want a new generation", entity2, entity1)
+	}
+}
+
+// A handle to a destroyed entity must not reach the entity that reuses its index
+func TestStaleEntityHandle(t *testing.T) {
+	world := ecs.NewWorld()
+	stale := world.CreateEntity()
+	ecs.AddComponent(world, stale, components.Transform{Position: mgl32.Vec3{1, 0, 0}})
+	world.DestroyEntity(stale)
+
+	reused := world.CreateEntity()
+	ecs.AddComponent(world, reused, components.Transform{Position: mgl32.Vec3{2, 0, 0}})
+
+	if world.IsAlive(stale) {
+		t.Error("a destroyed entity's handle is alive once its index is reused")
+	}
+	if _, ok := ecs.GetComponent[components.Transform](world, stale); ok {
+		t.Error("got the reusing entity's component through the destroyed entity's handle")
+	}
+
+	// Nothing can be added through the stale handle, to be left behind in queries
+	ecs.AddComponent(world, stale, components.Transform{})
+	if n := world.Query().With(ecs.ComponentTypeTransform).Build().Count(); n != 1 {
+		t.Errorf("got %d entities with a transform, want 1", n)
+	}
+
+	// Destroying the entity again leaves the entity reusing its index alone
+	world.DestroyEntity(stale)
+	if !world.IsAlive(reused) {
+		t.Fatal("destroying a stale handle destroyed the entity reusing its index")
+	}
+	if transform, ok := ecs.GetComponent[components.Transform](world, reused); !ok || transform.Position.X() != 2 {
+		t.Errorf("got %v, %v for the reusing entity's transform", transform, ok)
+	}
+
+	// An index is reused only once its entity is destroyed
+	world.DestroyEntity(reused)
+	world.DestroyEntity(reused)
+	first, second := world.CreateEntity(), world.CreateEntity()
+	if first.Index() == second.Index() {
+		t.Errorf("one destroyed index was reused by two entities, %#x and %#x", first, second)
+	}
+}
+
+func TestClearKillsEveryHandle(t *testing.T) {
+	world := ecs.NewWorld()
+	before := []ecs.Entity{world.CreateEntity(), world.CreateEntity()}
+	world.DestroyEntity(before[0])
+
+	world.Clear()
+	after := []ecs.Entity{world.CreateEntity(), world.CreateEntity(), world.CreateEntity()}
+
+	for _, entity := range before {
+		if world.IsAlive(entity) {
+			t.Errorf("entity %#x from before the clear is alive", entity)
+		}
+	}
+	for _, entity := range after {
+		if !world.IsAlive(entity) {
+			t.Errorf("entity %#x created after the clear is dead", entity)
+		}
+	}
+	if after[0].Index() != 1 || after[1].Index() != 2 || after[2].Index() != 3 {
+		t.Errorf("got indices %d, %d and %d after the clear, want 1, 2 and 3", after[0].Index(), after[1].Index(), after[2].Index())
+	}
+	if world.EntityCount() != 3 {
+		t.Errorf("got %d entities, want 3", world.EntityCount())
 	}
 }
 
