@@ -1,7 +1,7 @@
 [![GoDoc](https://godoc.org/github.com/Galaco/kero?status.svg)](https://godoc.org/github.com/Galaco/kero)
 [![Go report card](https://goreportcard.com/badge/github.com/galaco/kero)](https://goreportcard.com/report/github.com/galaco/kero)
-[![codecov](https://codecov.io/gh/Galaco/kero/branch/master/graph/badge.svg)](https://codecov.io/gh/Galaco/kero)
-[![CircleCI](https://circleci.com/gh/Galaco/kero.svg?style=svg)](https://circleci.com/gh/Galaco/kero)
+[![codecov](https://codecov.io/gh/Galaco/kero/branch/dev/graph/badge.svg)](https://codecov.io/gh/Galaco/kero)
+[![CI](https://github.com/Galaco/kero/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Galaco/kero/actions/workflows/ci.yml)
 
 # Kero
 
@@ -10,11 +10,14 @@
 ## Current Features
 
 * BSP rendering with visdata support
+* Displacement rendering, including blended (WorldVertexTransition) materials
 * Skybox rendering
-* Lightmap support (incomplete, BSP geometry only)
+* Lightmap support (incomplete, BSP geometry only), with bump mapped surfaces lit from their normal maps
+* Translucent, alpha tested and double sided ($nocull) materials
 * Staticprop rendering
 * Prop entity rendering (incomplete, models with bones unsupported)
 * Bullet physics for brush:physics entity collisions
+* Server queries (A2S_INFO, A2S_PLAYER, A2S_RULES) and a basic server browser
 
 ###### Build Kero, run it by pointing it to a Source Engine game installation, and it *should* just work!
 
@@ -26,17 +29,22 @@
 ## Building
 
 ### Prerequisites
-This project is tested against Go 1.14+, although will probably build on Go 1.12 or later. CGo is required for Imgui and Bullet.
-To compile with the physics module, `Bullet` is required;
-* On Mac OS it can be installed with `brew install bullet`.
+Go 1.25 or later is required. CGo is required for Imgui, GLFW and Bullet, so you will also need a C/C++ compiler.
+`Bullet` is found with `pkg-config`;
+* On Mac OS it can be installed with `brew install bullet pkg-config`.
+* On Debian/Ubuntu, install `libbullet-dev` along with the OpenGL and X11 headers GLFW needs:
+`sudo apt-get install libbullet-dev libgl1-mesa-dev libgtk-3-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxxf86vm-dev`
 * See Bullet documentation for other platforms
 
 ### Build
-To build the project on Windows, Mac OS or Linux, all you need to do is run (assuming you have Go 1.12 or later
-installed) in the directory `example/demo`:
+To build the project on Windows, Mac OS or Linux, run this in the directory `example/demo`:
 `go build .`
 
-The demo targets Counterstrike: Source entities. To target a different game, you will need to update `samples/demo/gameDef.go`.
+The demo targets Counterstrike: Source entities. To target a different game, you will need to update `example/demo/gameDef.go`.
+
+### Test
+`go test ./...` from the repository root runs the tests. They need the same CGo dependencies as the build, but not a
+game installation or a display.
 
 ## Running
 First, you will need to have a source engine game installed, unless you are loading a map that has all its content
@@ -46,6 +54,8 @@ bspzipped.
 of the game, and `<ContentDir>` is the sub-folder where the game content is located (e.g. `cstrike`, `hl2`, `csgo` etc).
 For example, a default Counterstrike: Source installation would be specified like this:
 `-game="C:\Program Files (x86)\Steam\Steamapps\common\Counterstrike Source\cstrike"`
+* Load a map with the menu's `Open map` button, or with the `map <mapname>` console command (e.g. `map de_dust2`).
+* Press `Esc` to switch between controlling the player and using the menus.
 
 ## What's the end goal?
 
