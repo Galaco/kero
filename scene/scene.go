@@ -333,16 +333,13 @@ func (s *Scene) spawnPlayer() {
 	}
 
 	// Find first info_player_start entity
-	var spawnPos mgl32.Vec3
-	var spawnYaw float32
+	var spawnPos, spawnAngles mgl32.Vec3
 	found := false
 
 	for _, e := range s.dataScene.Entities {
 		if e.Classname() == "info_player_start" {
 			spawnPos = e.Origin()
-			// Get yaw from angles
-			angles := e.VectorForKey("angles")
-			spawnYaw = mgl32.DegToRad(angles[1]) // Y angle is yaw in Source Engine
+			spawnAngles = e.VectorForKey("angles")
 			found = true
 			console.PrintString(console.LevelInfo, "Found player spawn point")
 			break
@@ -352,9 +349,10 @@ func (s *Scene) spawnPlayer() {
 	if !found {
 		// No spawn point found, use default position
 		spawnPos = mgl32.Vec3{0, 0, 64}
-		spawnYaw = 0
 		console.PrintString(console.LevelWarning, "No info_player_start found, using default spawn")
 	}
+	// The player looks the way the spawn point faces, as the camera holds its angles
+	spawnYaw, spawnPitch := graphics.ViewAnglesFromSource(spawnAngles)
 
 	// Calculate player center position (capsule center)
 	spawnOffset := float32(gameEntity.PlayerHeight/2) + 2.0
@@ -362,12 +360,12 @@ func (s *Scene) spawnPlayer() {
 
 	// Phase 4: Always create ECS player
 	if s.ecsWorld != nil {
-		s.spawnECSPlayer(playerCenterPos, spawnYaw)
+		s.spawnECSPlayer(playerCenterPos, spawnYaw, spawnPitch)
 	}
 }
 
 // spawnECSPlayer creates a player using ECS components
-func (s *Scene) spawnECSPlayer(playerCenterPos mgl32.Vec3, spawnYaw float32) {
+func (s *Scene) spawnECSPlayer(playerCenterPos mgl32.Vec3, spawnYaw, spawnPitch float32) {
 	world := s.ecsWorld.(*ecs.World)
 
 	// Create player entity
@@ -382,7 +380,7 @@ func (s *Scene) spawnECSPlayer(playerCenterPos mgl32.Vec3, spawnYaw float32) {
 	ecs.AddComponent(world, playerEntity, transform)
 
 	// PlayerController component
-	controller := components.NewPlayerController(0, spawnYaw)
+	controller := components.NewPlayerController(0, spawnYaw, spawnPitch)
 	ecs.AddComponent(world, playerEntity, controller)
 
 	// CharacterMovement component

@@ -288,8 +288,7 @@ func LoadStaticSceneFromBsp(fs fileSystem,
 	}
 	if infoPlayerStart != nil {
 		level.Camera().Transform().Translation = infoPlayerStart.VectorForKey("origin")
-		angles := infoPlayerStart.VectorForKey("angles")
-		level.Camera().Transform().Orientation = mgl32.AnglesToQuat(angles[0], angles[1], angles[2], mgl32.XYZ)
+		level.Camera().SetSourceAngles(infoPlayerStart.VectorForKey("angles"))
 	}
 
 	sceneSingleton = StaticScene{

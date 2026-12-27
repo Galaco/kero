@@ -8,9 +8,9 @@ type PlayerController struct {
 	// Player identification
 	PlayerIndex int // For multiplayer support (0 = first player)
 
-	// Rotation state (in radians)
+	// Rotation state (in radians), as a camera's orientation holds it (see graphics.ViewAnglesFromSource)
 	Yaw   float32 // Horizontal rotation (unbounded)
-	Pitch float32 // Vertical rotation (clamped to [-π/2, π/2])
+	Pitch float32 // Vertical rotation, π when level (clamped to [π/2, 3π/2])
 }
 
 // IsComponent implements the ecs.Component marker interface
@@ -21,11 +21,11 @@ func init() {
 	ecs.RegisterComponent[PlayerController](ecs.ComponentTypePlayerController)
 }
 
-// NewPlayerController creates a PlayerController component with default values
-func NewPlayerController(playerIndex int, yaw float32) PlayerController {
+// NewPlayerController creates a PlayerController component looking in the given direction
+func NewPlayerController(playerIndex int, yaw, pitch float32) PlayerController {
 	return PlayerController{
 		PlayerIndex: playerIndex,
 		Yaw:         yaw,
-		Pitch:       0,
+		Pitch:       pitch,
 	}
 }

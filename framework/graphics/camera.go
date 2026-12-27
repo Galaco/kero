@@ -12,6 +12,20 @@ const cameraSpeed = float64(320) * 2
 var minVerticalRotation = mgl32.DegToRad(90)
 var maxVerticalRotation = mgl32.DegToRad(270)
 
+// ViewAnglesFromSource converts Source engine angles (pitch, yaw and roll in degrees, as in an entity's angles key:
+// yaw 0 faces +X, yaw 90 faces +Y, and a positive pitch looks down) to the yaw and pitch, in radians, of a camera's
+// orientation: its Orientation.V[0] and V[2], where a pitch of π looks level. Roll is not used.
+func ViewAnglesFromSource(angles mgl32.Vec3) (yaw, pitch float32) {
+	return -math.Pi/2 - mgl32.DegToRad(angles[1]), math.Pi + mgl32.DegToRad(angles[0])
+}
+
+// SetSourceAngles points the camera as Source engine angles do, as in an entity's angles key
+func (camera *Camera) SetSourceAngles(angles mgl32.Vec3) {
+	yaw, pitch := ViewAnglesFromSource(angles)
+	camera.Transform().Orientation = mgl32.Quat{W: 0, V: mgl32.Vec3{yaw, 0, pitch}}
+	camera.updateVectors()
+}
+
 // Camera
 type Camera struct {
 	transform Transform
