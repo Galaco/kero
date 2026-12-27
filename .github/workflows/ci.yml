@@ -1,47 +1,87 @@
+# kero's CI follows the galaco Source Engine library standard, with two
+# differences: kero is an application, so it is tested with the one Go version
+# go.mod names, and it needs the cgo libraries below to build.
 name: CI
 
 on:
   push:
-    branches: [ main, dev, master ]
+    branches: [dev]
   pull_request:
-    branches: [ main, dev, master ]
+  schedule:
+    # Weekly: catch newly published vulnerabilities even when nothing is pushed.
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Use exactly the Go that setup-go installed, never a toolchain go.mod asks for.
+  GOTOOLCHAIN: local
+  # renovate: datasource=go depName=honnef.co/go/tools
+  STATICCHECK_VERSION: v0.8.2
+  # renovate: datasource=go depName=golang.org/x/vuln
+  GOVULNCHECK_VERSION: v1.11.0
+  # Bullet for physics, and the OpenGL and X11 headers GLFW needs.
+  APT_PACKAGES: >-
+    libbullet-dev libgl1-mesa-dev libgtk-3-dev libxi-dev libxcursor-dev
+    libxrandr-dev libxinerama-dev libxxf86vm-dev
 
 jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # Codecov upload with OIDC, no token secret needed
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version: '1.25'
-          cache: true
-
-      - name: Install system dependencies
+          go-version-file: go.mod
+      - name: Install system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            libbullet-dev \
-            libgl1-mesa-dev \
-            libgtk-3-dev \
-            libxi-dev \
-            libxcursor-dev \
-            libxrandr-dev \
-            libxinerama-dev \
-            libxxf86vm-dev
-
-      - name: Download dependencies
-        run: go mod download
-
-      - name: Run tests
-        run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+          # shellcheck disable=SC2086 # APT_PACKAGES is a list
+          sudo apt-get install -y --no-install-recommends $APT_PACKAGES
+      - run: go test -race -coverprofile=coverage.txt -covermode=atomic ./...
+      - uses: codecov/codecov-action@v7
         with:
-          file: ./coverage.txt
+          files: ./coverage.txt
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) }}
           fail_ci_if_error: false
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          # shellcheck disable=SC2086 # APT_PACKAGES is a list
+          sudo apt-get install -y --no-install-recommends $APT_PACKAGES
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::Run gofmt -w on these files:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: go.mod is tidy
+        run: go mod tidy -diff
+      - run: go vet ./...
+      - name: staticcheck
+        run: go run "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}" ./...
+      - name: govulncheck
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...

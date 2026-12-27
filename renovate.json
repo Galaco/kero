@@ -1,5 +1,21 @@
 {
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base"
+    "config:recommended",
+    "customManagers:githubActionsVersions",
+    "schedule:weekly"
+  ],
+  "postUpdateOptions": ["gomodTidy"],
+  "packageRules": [
+    {
+      "description": "One PR for CI: GitHub Actions and the lint tools pinned in the workflow",
+      "matchManagers": ["github-actions", "custom.regex"],
+      "groupName": "CI"
+    },
+    {
+      "description": "One PR for the galaco Source Engine libraries",
+      "matchPackageNames": ["github.com/galaco/**"],
+      "groupName": "galaco libraries"
+    }
   ]
 }
