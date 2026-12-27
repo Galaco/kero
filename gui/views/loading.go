@@ -64,9 +64,9 @@ func (view *Loading) render() {
 
 	// Make window non-movable, non-resizable
 	flags := imgui.WindowFlagsNoResize |
-	         imgui.WindowFlagsNoMove |
-	         imgui.WindowFlagsNoCollapse |
-	         imgui.WindowFlagsNoTitleBar
+		imgui.WindowFlagsNoMove |
+		imgui.WindowFlagsNoCollapse |
+		imgui.WindowFlagsNoTitleBar
 
 	// Begin always requires a matching End, regardless of return value
 	if imgui.BeginV("Loading Map", nil, flags) {

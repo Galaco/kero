@@ -102,7 +102,7 @@ type A2S_INFO_Response struct {
 	SourceTV  *struct {
 		Port uint16
 		Name string
-	}                // SourceTV info (if EDF_SOURCETV is set)
+	} // SourceTV info (if EDF_SOURCETV is set)
 	Keywords *string // Server tags/keywords (if EDF_KEYWORDS is set)
 	GameID   *uint64 // Game ID (if EDF_GAMEID is set)
 }

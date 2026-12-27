@@ -1,6 +1,6 @@
 package shaders
 
-//language=glsl
+// language=glsl
 var DebugVertex = `
     #version 410
 
@@ -20,7 +20,7 @@ var DebugVertex = `
     }
 `
 
-//language=glsl
+// language=glsl
 var DebugFragment = `
     #version 410
 

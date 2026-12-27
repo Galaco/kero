@@ -74,7 +74,7 @@ func (t *Transform) GetEulerAngles() (pitch, yaw, roll float32) {
 // TransformPoint transforms a point from local space to world space
 func (t *Transform) TransformPoint(localPoint mgl32.Vec3) mgl32.Vec3 {
 	// Scale, rotate, then translate
-	scaled := localPoint.Mul(t.Scale.X())  // Uniform scale for simplicity
+	scaled := localPoint.Mul(t.Scale.X()) // Uniform scale for simplicity
 	rotated := t.Orientation.Rotate(scaled)
 	return rotated.Add(t.Position)
 }
@@ -84,7 +84,7 @@ func (t *Transform) InverseTransformPoint(worldPoint mgl32.Vec3) mgl32.Vec3 {
 	// Inverse: untranslate, unrotate, unscale
 	translated := worldPoint.Sub(t.Position)
 	unrotated := t.Orientation.Conjugate().Rotate(translated)
-	return unrotated.Mul(1.0 / t.Scale.X())  // Uniform scale
+	return unrotated.Mul(1.0 / t.Scale.X()) // Uniform scale
 }
 
 // NewTransform creates a Transform with default values

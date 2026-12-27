@@ -8,10 +8,10 @@ import (
 // SystemMetrics stores timing data for a specific system
 type SystemMetrics struct {
 	Name         string
-	CurrentValue float64        // Current frame time in milliseconds
-	History      []float64      // Ring buffer of historical values
-	head         int            // Current write position in ring buffer
-	size         int            // Current number of samples (up to capacity)
+	CurrentValue float64   // Current frame time in milliseconds
+	History      []float64 // Ring buffer of historical values
+	head         int       // Current write position in ring buffer
+	size         int       // Current number of samples (up to capacity)
 }
 
 // Collector manages performance metrics for all engine systems

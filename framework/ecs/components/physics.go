@@ -103,20 +103,20 @@ func (p *Physics) IsMoving() bool {
 // NewPhysics creates a Physics component with default values
 func NewPhysics(mass float32) Physics {
 	return Physics{
-		Velocity:    mgl32.Vec3{0, 0, 0},
-		Force:       mgl32.Vec3{0, 0, 0},
-		AngularVel:  mgl32.Vec3{0, 0, 0},
-		Torque:      mgl32.Vec3{0, 0, 0},
-		Mass:        mass,
-		Restitution: 0.5,
-		Friction:       0.5,
-		Drag:           0.1,
-		AngularDrag:    0.1,
+		Velocity:        mgl32.Vec3{0, 0, 0},
+		Force:           mgl32.Vec3{0, 0, 0},
+		AngularVel:      mgl32.Vec3{0, 0, 0},
+		Torque:          mgl32.Vec3{0, 0, 0},
+		Mass:            mass,
+		Restitution:     0.5,
+		Friction:        0.5,
+		Drag:            0.1,
+		AngularDrag:     0.1,
 		RigidBodyHandle: nil,
-		IsKinematic:    false,
-		UseGravity:  true,
-		IsSleeping:  false,
-		IsStatic:    mass == 0,
+		IsKinematic:     false,
+		UseGravity:      true,
+		IsSleeping:      false,
+		IsStatic:        mass == 0,
 	}
 }
 

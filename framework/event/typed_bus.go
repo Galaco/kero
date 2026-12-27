@@ -41,9 +41,10 @@ func NewTypedDispatcher() *TypedDispatcher {
 // Returns a handle that can be used to unregister the listener.
 //
 // Example:
-//   handle := Register(bus, func(e ChangeLevelEvent) {
-//       fmt.Printf("Loading map: %s\n", e.MapName)
-//   })
+//
+//	handle := Register(bus, func(e ChangeLevelEvent) {
+//	    fmt.Printf("Loading map: %s\n", e.MapName)
+//	})
 func Register[T any](bus *TypedDispatcher, handler EventListener[T]) EventHandle {
 	eventType := reflect.TypeOf((*T)(nil)).Elem()
 
@@ -82,7 +83,8 @@ func (bus *TypedDispatcher) Unregister(handle EventHandle) {
 // The type parameter T is inferred from the event argument.
 //
 // Example:
-//   Dispatch(bus, ChangeLevelEvent{MapName: "de_dust2"})
+//
+//	Dispatch(bus, ChangeLevelEvent{MapName: "de_dust2"})
 //
 // Compile-time type safety ensures you cannot dispatch the wrong type.
 func Dispatch[T any](bus *TypedDispatcher, event T) {

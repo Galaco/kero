@@ -135,6 +135,7 @@ func TestExecuteCommandRecoversFromPanics(t *testing.T) {
 	})
 	AddCommand("panics_with_error", "", "", func(options string) error {
 		var m map[string]int
+		//lint:ignore SA5000 the command must panic with a runtime error
 		m["nil map"] = 1
 		return nil
 	})

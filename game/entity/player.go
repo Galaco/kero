@@ -66,11 +66,11 @@ type PlayerMovement struct {
 // PlayerPhysics wraps the physics representation of the player.
 // Uses a capsule collision shape for smooth movement over geometry.
 type PlayerPhysics struct {
-	Height              float64                          // Total capsule height
-	Radius              float64                          // Capsule radius
-	StepHeight          float64                          // Maximum stair climb
-	RigidBody           collision.RigidBody              // Wrapper for Bullet rigid body
-	CharacterController *collision.CharacterController   // Character controller for collision
+	Height              float64                        // Total capsule height
+	Radius              float64                        // Capsule radius
+	StepHeight          float64                        // Maximum stair climb
+	RigidBody           collision.RigidBody            // Wrapper for Bullet rigid body
+	CharacterController *collision.CharacterController // Character controller for collision
 }
 
 // Player represents the player entity in the game world.
@@ -210,7 +210,7 @@ func (p *Player) ProcessInput(input PlayerInput, dt float64) {
 				if wishDir.Len() > 0.01 {
 					wishDir = wishDir.Normalize()
 				}
-				console.PrintInterface(console.LevelInfo, fmt.Sprintf("Clipped wishDir against wall"))
+				console.PrintInterface(console.LevelInfo, "Clipped wishDir against wall")
 			}
 		}
 

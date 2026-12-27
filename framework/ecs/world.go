@@ -13,8 +13,8 @@ type World struct {
 	entityMu     sync.RWMutex
 
 	// Component storages (type-erased map)
-	storages   map[ComponentType]interface{}
-	storageMu  sync.RWMutex
+	storages  map[ComponentType]interface{}
+	storageMu sync.RWMutex
 
 	// Query cache for performance
 	queryCache   map[string]*Query

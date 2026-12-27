@@ -24,7 +24,6 @@ func Get() *Dispatcher {
 // Dispatcher manages game events
 // Now supports both legacy interface{}-based events and new type-safe generic events
 type Dispatcher struct {
-	messages    []Dispatchable
 	newMessages []Dispatchable
 	listeners   map[Type][]Receiveable
 
@@ -58,11 +57,7 @@ func (eventBus *Dispatcher) CancelPending() {
 
 // AddListener adds a listener for events.
 func (eventBus *Dispatcher) AddListener(message Type, s Receiveable) {
-	if _, ok := eventBus.listeners[message]; ok {
-		eventBus.listeners[message] = append(eventBus.listeners[message], s)
-	} else {
-		eventBus.listeners[message] = []Receiveable{s}
-	}
+	eventBus.listeners[message] = append(eventBus.listeners[message], s)
 }
 
 func (eventBus *Dispatcher) Initialize() {
@@ -72,8 +67,8 @@ func (eventBus *Dispatcher) Initialize() {
 
 func NewDispatcher() *Dispatcher {
 	return &Dispatcher{
-		listeners:           map[Type][]Receiveable{},
-		DeferredDispatcher:  NewDeferredDispatcher(),
+		listeners:          map[Type][]Receiveable{},
+		DeferredDispatcher: NewDeferredDispatcher(),
 	}
 }
 
@@ -86,9 +81,10 @@ func NewDispatcher() *Dispatcher {
 // This is a convenience wrapper for cleaner syntax.
 //
 // Example:
-//   handle := bus.RegisterTyped(func(e messages.ChangeLevelEvent) {
-//       fmt.Printf("Loading map: %s\n", e.MapName)
-//   })
+//
+//	handle := bus.RegisterTyped(func(e messages.ChangeLevelEvent) {
+//	    fmt.Printf("Loading map: %s\n", e.MapName)
+//	})
 func RegisterTypedEvent[T any](bus *Dispatcher, handler EventListener[T]) EventHandle {
 	return Register(bus.TypedDispatcher, handler)
 }
@@ -96,7 +92,8 @@ func RegisterTypedEvent[T any](bus *Dispatcher, handler EventListener[T]) EventH
 // DispatchTyped sends a typed event to all registered listeners immediately.
 //
 // Example:
-//   DispatchTyped(bus, messages.EngineQuitEvent{})
+//
+//	DispatchTyped(bus, messages.EngineQuitEvent{})
 func DispatchTyped[T any](bus *Dispatcher, event T) {
 	Dispatch(bus.TypedDispatcher, event)
 }
@@ -104,7 +101,8 @@ func DispatchTyped[T any](bus *Dispatcher, event T) {
 // DispatchTypedDeferred queues a typed event to be processed during a specific phase.
 //
 // Example:
-//   DispatchTypedDeferred(bus, PhasePostUpdate, messages.ChangeLevelEvent{MapName: "newmap"})
+//
+//	DispatchTypedDeferred(bus, PhasePostUpdate, messages.ChangeLevelEvent{MapName: "newmap"})
 func DispatchTypedDeferred[T any](bus *Dispatcher, phase EventPhase, event T) {
 	DispatchDeferred(bus.DeferredDispatcher, phase, event)
 }

@@ -60,7 +60,7 @@ func (b *Bridge) CreateECSEntityFromLegacy(legacyEntity entity.IEntity) ecs.Enti
 		// Add Physics component if entity has a rigid body
 		if legacyEntity.Model().RigidBody != nil {
 			physics := components.Physics{
-				Velocity:        mgl32.Vec3{0, 0, 0},  // Bullet manages velocity internally
+				Velocity:        mgl32.Vec3{0, 0, 0}, // Bullet manages velocity internally
 				Force:           mgl32.Vec3{0, 0, 0},
 				AngularVel:      mgl32.Vec3{0, 0, 0},
 				Torque:          mgl32.Vec3{0, 0, 0},

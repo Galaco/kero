@@ -24,13 +24,13 @@ const (
 
 // Connectionless packet types (Server -> Client)
 const (
-	S2A_INFO_SRC    byte = 'I' // Server info response (Source engine)
+	S2A_INFO_SRC     byte = 'I' // Server info response (Source engine)
 	S2A_INFO_GOLDSRC byte = 'm' // Server info response (GoldSrc)
-	S2A_PLAYER      byte = 'D' // Player list response
-	S2A_RULES       byte = 'E' // Rules response
-	S2C_CHALLENGE   byte = 'A' // Challenge response
-	S2C_CONNECTION  byte = 'B' // Connection accepted
-	S2A_PING        byte = 'j' // Ping response
+	S2A_PLAYER       byte = 'D' // Player list response
+	S2A_RULES        byte = 'E' // Rules response
+	S2C_CHALLENGE    byte = 'A' // Challenge response
+	S2C_CONNECTION   byte = 'B' // Connection accepted
+	S2A_PING         byte = 'j' // Ping response
 )
 
 // ConnectionlessPacket represents a Source Engine connectionless packet

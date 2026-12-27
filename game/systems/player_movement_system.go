@@ -60,8 +60,8 @@ func (s *PlayerMovementSystem) processPlayerMovement(playerEntity ecs.Entity, in
 	controller.Pitch += input.Pitch
 
 	// Clamp pitch to camera's coordinate system range (90° to 270°, centered at 180°)
-	const cameraPitchMin = math.Pi / 2          // 90 degrees (looking down)
-	const cameraPitchMax = 3 * math.Pi / 2      // 270 degrees (looking up)
+	const cameraPitchMin = math.Pi / 2     // 90 degrees (looking down)
+	const cameraPitchMax = 3 * math.Pi / 2 // 270 degrees (looking up)
 
 	if controller.Pitch > cameraPitchMax {
 		controller.Pitch = cameraPitchMax

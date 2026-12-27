@@ -22,8 +22,8 @@ func NewPerformance(metricsCollector *metrics.Collector) *Performance {
 	return &Performance{
 		metricsCollector: metricsCollector,
 		// Default graph size
-		graphHeight:      200,
-		graphWidth:       600,
+		graphHeight: 200,
+		graphWidth:  600,
 	}
 }
 

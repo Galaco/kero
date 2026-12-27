@@ -35,9 +35,9 @@ type ServerInfo struct {
 	Ping int // Latency in milliseconds (-1 if not measured)
 
 	// Metadata
-	AppID      uint16 // Steam Application ID
-	Tags       string // Server keywords/tags
-	QueriedAt  time.Time // When this info was retrieved
+	AppID     uint16    // Steam Application ID
+	Tags      string    // Server keywords/tags
+	QueriedAt time.Time // When this info was retrieved
 }
 
 // FormatForDisplay returns a human-readable multi-line representation
@@ -46,29 +46,29 @@ func (s *ServerInfo) FormatForDisplay() string {
 	result := ""
 
 	// Server header
-	result += fmt.Sprintf("═══════════════════════════════════════════════\n")
+	result += "═══════════════════════════════════════════════\n"
 	result += fmt.Sprintf("  %s\n", s.Name)
-	result += fmt.Sprintf("═══════════════════════════════════════════════\n\n")
+	result += "═══════════════════════════════════════════════\n\n"
 
 	// Connection info
 	result += fmt.Sprintf("Address:  %s\n", s.Address)
 	if s.Ping >= 0 {
 		result += fmt.Sprintf("Ping:     %d ms\n", s.Ping)
 	}
-	result += fmt.Sprintf("\n")
+	result += "\n"
 
 	// Game info
 	result += fmt.Sprintf("Game:     %s\n", s.Game)
 	result += fmt.Sprintf("Map:      %s\n", s.Map)
 	result += fmt.Sprintf("Version:  %s\n", s.Version)
-	result += fmt.Sprintf("\n")
+	result += "\n"
 
 	// Players
 	result += fmt.Sprintf("Players:  %d / %d", s.Players, s.MaxPlayers)
 	if s.Bots > 0 {
 		result += fmt.Sprintf(" (%d bots)", s.Bots)
 	}
-	result += fmt.Sprintf("\n\n")
+	result += "\n\n"
 
 	// Server properties
 	result += fmt.Sprintf("Type:     %s %s\n", s.Environment, s.ServerType)
@@ -80,7 +80,7 @@ func (s *ServerInfo) FormatForDisplay() string {
 	}
 
 	// Footer
-	result += fmt.Sprintf("\n")
+	result += "\n"
 	result += fmt.Sprintf("Queried:  %s\n", s.QueriedAt.Format("15:04:05"))
 
 	return result
@@ -127,22 +127,22 @@ func boolToYesNo(b bool) string {
 // NewServerInfo creates a new ServerInfo with default values
 func NewServerInfo(address string) *ServerInfo {
 	return &ServerInfo{
-		Address:    address,
-		Name:       "Unknown",
-		Map:        "Unknown",
-		Game:       "Unknown",
-		Folder:     "",
-		Version:    "",
-		Players:    0,
-		MaxPlayers: 0,
-		Bots:       0,
-		Password:   false,
-		VAC:        false,
-		ServerType: "Unknown",
+		Address:     address,
+		Name:        "Unknown",
+		Map:         "Unknown",
+		Game:        "Unknown",
+		Folder:      "",
+		Version:     "",
+		Players:     0,
+		MaxPlayers:  0,
+		Bots:        0,
+		Password:    false,
+		VAC:         false,
+		ServerType:  "Unknown",
 		Environment: "Unknown",
-		Ping:       -1,
-		AppID:      0,
-		Tags:       "",
-		QueriedAt:  time.Now(),
+		Ping:        -1,
+		AppID:       0,
+		Tags:        "",
+		QueriedAt:   time.Now(),
 	}
 }

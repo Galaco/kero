@@ -106,7 +106,7 @@ func (vis *Vis) cachePVSForCluster(clusterId int16) *Cluster {
 		if !vis.clusterVisible(&clusterList, l.Cluster) {
 			continue
 		}
-		if skyVisible == false && l.Flags()&lumps.LeafFlagsSky > 0 {
+		if !skyVisible && l.Flags()&lumps.LeafFlagsSky > 0 {
 			skyVisible = true
 		}
 		leafs = append(leafs, uint16(idx))

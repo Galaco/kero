@@ -1,6 +1,6 @@
 package shaders
 
-//language=glsl
+// language=glsl
 var LightMappedGenericFragment = `
     #version 410
 
@@ -123,7 +123,7 @@ var LightMappedGenericVertex = `
 
 // LightMappedGenericInstancedVertex is the instanced version of the vertex shader
 // Supports per-instance transforms and fade distances
-//language=glsl
+// language=glsl
 var LightMappedGenericInstancedVertex = `
     #version 410
 
@@ -186,7 +186,7 @@ var LightMappedGenericInstancedVertex = `
 
 // LightMappedGenericInstancedFragment is the instanced version of the fragment shader
 // Applies per-instance fade alpha
-//language=glsl
+// language=glsl
 var LightMappedGenericInstancedFragment = `
     #version 410
 
@@ -285,7 +285,7 @@ var LightMappedGenericInstancedFragment = `
 // bumpedLightmapLighting is GLSL that lights a surface with its lightmaps, from the normal of its normal map if it has
 // one. A shader that includes it declares lightmapSampler, lightmapScale and LightmapUV first.
 //
-//language=glsl
+// language=glsl
 var bumpedLightmapLighting = `
 	// The lightmap atlas has a page for the lightmap of each bump basis direction, below the surface's own lightmap
 	uniform float lightmapPageHeight;

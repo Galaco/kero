@@ -60,8 +60,9 @@ func NewDeferredDispatcher() *DeferredDispatcher {
 // This is the preferred way to dispatch events to avoid mid-frame state corruption.
 //
 // Example:
-//   // Queue level change to happen after update completes
-//   DispatchDeferred(bus, PhasePostUpdate, ChangeLevelEvent{MapName: "newmap"})
+//
+//	// Queue level change to happen after update completes
+//	DispatchDeferred(bus, PhasePostUpdate, ChangeLevelEvent{MapName: "newmap"})
 //
 // The event will be processed when ProcessPhase(PhasePostUpdate) is called.
 func DispatchDeferred[T any](bus *DeferredDispatcher, phase EventPhase, event T) {
@@ -79,14 +80,15 @@ func DispatchDeferred[T any](bus *DeferredDispatcher, phase EventPhase, event T)
 // This should be called at specific points in the game loop.
 //
 // Typical game loop integration:
-//   ProcessPhase(PhasePreUpdate)
-//   input.Poll()
-//   physics.Update()
-//   scene.Update()
-//   ProcessPhase(PhasePostUpdate)
-//   ProcessPhase(PhasePreRender)
-//   renderer.Render()
-//   ProcessPhase(PhasePostRender)
+//
+//	ProcessPhase(PhasePreUpdate)
+//	input.Poll()
+//	physics.Update()
+//	scene.Update()
+//	ProcessPhase(PhasePostUpdate)
+//	ProcessPhase(PhasePreRender)
+//	renderer.Render()
+//	ProcessPhase(PhasePostRender)
 func (bus *DeferredDispatcher) ProcessPhase(phase EventPhase) {
 	bus.mu.Lock()
 	events := bus.deferred[phase]

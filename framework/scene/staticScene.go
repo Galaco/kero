@@ -144,10 +144,8 @@ func LoadStaticSceneFromBsp(fs fileSystem,
 				texCache.Add(mat.BaseTextureName, texCache.Find(ErrorTexturePath))
 			} else {
 				tex, err = graphics.LoadTexture(fs, mat.BaseTextureName)
-				if err != nil || tex == nil {
-					if err != nil {
-						console.PrintString(console.LevelWarning, err.Error())
-					}
+				if err != nil {
+					console.PrintString(console.LevelWarning, err.Error())
 					texCache.Add(mat.BaseTextureName, texCache.Find(ErrorTexturePath))
 				} else {
 					texCache.Add(mat.BaseTextureName, tex)

@@ -12,7 +12,7 @@ type Model struct {
 	// Rendering properties
 	CastShadows    bool
 	ReceiveShadows bool
-	RenderLayer    uint8  // For sorting/filtering (0 = default, higher = later)
+	RenderLayer    uint8 // For sorting/filtering (0 = default, higher = later)
 	Visible        bool
 
 	// GPU resource handle (populated by renderer)

@@ -45,9 +45,10 @@ var componentRegistry = struct {
 // This should be called in init() functions of component packages.
 //
 // Example:
-//   func init() {
-//       ecs.RegisterComponent[Transform](ecs.ComponentTypeTransform)
-//   }
+//
+//	func init() {
+//	    ecs.RegisterComponent[Transform](ecs.ComponentTypeTransform)
+//	}
 func RegisterComponent[T Component](componentType ComponentType) {
 	var zero T
 	goType := reflect.TypeOf(zero)

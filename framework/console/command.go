@@ -167,7 +167,7 @@ func init() {
 			keys = append(keys, k)
 		}
 
-		sort.Sort(sort.StringSlice(keys))
+		sort.Strings(keys)
 		for _, k := range keys {
 			PrintString(LevelInfo, fmt.Sprintf("  %s: %s", k, commandListSingleton.commands[k].description))
 		}

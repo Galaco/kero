@@ -46,10 +46,6 @@ type Renderer struct {
 	// Debug rendering system
 	debugRenderer *renderdebug.DebugRenderer
 	debugBuffer   *gfxdebug.DebugDrawBuffer
-
-	flags struct {
-		matLeafvis int32
-	}
 }
 
 func (s *Renderer) Initialize() {
@@ -216,7 +212,7 @@ func (s *Renderer) startFrame(camera *graphics.Camera) {
 // renderBsp draws the opaque faces of clusters, and returns their translucent faces to draw later
 func (s *Renderer) renderBsp(camera *graphics.Camera, clusters []*vis.ClusterLeaf) []translucentItem {
 	adapter.PushMat4(s.activeShader.GetUniform("model"), 1, false, camera.ModelMatrix())
-	if console.GetConvarBoolean("r_drawlightmaps") == true {
+	if console.GetConvarBoolean("r_drawlightmaps") {
 		adapter.PushInt32(s.activeShader.GetUniform("renderLightmapsAsAlbedo"), 1)
 	} else {
 		adapter.PushInt32(s.activeShader.GetUniform("renderLightmapsAsAlbedo"), 0)
@@ -382,7 +378,7 @@ func (s *Renderer) bindWorldVertexTransition(camera *graphics.Camera) *adapter.S
 	adapter.PushInt32(shader.GetUniform("bumpmap2Sampler"), 3)
 	pushLightmapUniforms(shader)
 
-	if console.GetConvarBoolean("r_drawlightmaps") == true {
+	if console.GetConvarBoolean("r_drawlightmaps") {
 		adapter.PushInt32(shader.GetUniform("renderLightmapsAsAlbedo"), 1)
 	} else {
 		adapter.PushInt32(shader.GetUniform("renderLightmapsAsAlbedo"), 0)

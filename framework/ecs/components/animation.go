@@ -11,13 +11,13 @@ type Animation struct {
 	PlaybackRate float32 // Speed multiplier (1.0 = normal speed)
 
 	// Animation control
-	Looping      bool
-	Playing      bool
-	BlendWeight  float32 // For blending multiple animations (0-1)
+	Looping     bool
+	Playing     bool
+	BlendWeight float32 // For blending multiple animations (0-1)
 
 	// Sequence info (populated by animation system)
-	TotalFrames  int
-	FrameRate    float32 // Frames per second
+	TotalFrames int
+	FrameRate   float32 // Frames per second
 }
 
 // IsComponent implements the ecs.Component marker interface

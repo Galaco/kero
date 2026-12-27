@@ -246,7 +246,7 @@ func loadBSPWorld(fs filesystem.FileSystem, file *bsp.File) (*graphics.Bsp, erro
 	dispFaces := make([]int, 0)
 
 	var lightmapAtlas *graphics.TextureAtlas
-	if console.GetConvarBoolean("hdr_enable") == true {
+	if console.GetConvarBoolean("hdr_enable") {
 		if len(bspStructure.lightmapHDR) > 0 {
 			lightmapAtlas = generateLightmapTexture(bspStructure.faces, bspStructure.texInfos, bspStructure.lightmapHDR)
 		}

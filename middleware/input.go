@@ -32,7 +32,7 @@ func (s *Input) frameworkMousePositionCallback(x, y float64) {
 	// Use typed event dispatch (Phase 3)
 	// Note: x, y are already DELTAS from mouse.go (not absolute position)
 	event.DispatchTyped(s.eventBus, messages.MouseMoveEvent{
-		Position: mgl32.Vec2{0, 0},                     // Not used for camera rotation
+		Position: mgl32.Vec2{0, 0},                   // Not used for camera rotation
 		Delta:    mgl32.Vec2{float32(x), float32(y)}, // Mouse movement delta
 	})
 }

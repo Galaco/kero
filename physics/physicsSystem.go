@@ -418,7 +418,7 @@ func (system *PhysicsSystem) prepareModelInstanceRigidBody(model *mesh.ModelInst
 	}
 
 	mass := float32(0)
-	if isStatic == false {
+	if !isStatic {
 		mass = model.Model.OriginalStudiomodel.Mdl.Header.Mass
 	}
 

@@ -44,7 +44,7 @@ func AddOutputPipe(cb func(LogLevel, interface{})) {
 	singleton.pipes = append(singleton.pipes, cb)
 
 	// Any buffered entries are immediately output to the new pipe
-	if singleton.storeEntries == true {
+	if singleton.storeEntries {
 		for _, entry := range singleton.entries {
 			cb(entry.level, entry.value)
 		}

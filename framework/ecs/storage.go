@@ -8,9 +8,9 @@ import "sync"
 // Components are stored in a dense array for cache-friendly iteration.
 // A sparse map provides O(1) lookup from Entity → component index.
 type ComponentStorage[T Component] struct {
-	components []T             // Dense array of components
-	entities   []Entity        // Parallel array: which entity owns each component
-	sparse     map[Entity]int  // Entity → index in dense arrays
+	components []T            // Dense array of components
+	entities   []Entity       // Parallel array: which entity owns each component
+	sparse     map[Entity]int // Entity → index in dense arrays
 	mu         sync.RWMutex
 }
 

@@ -210,7 +210,6 @@ func DrawArray(offset int, num int) {
 	gosigl.DrawArray(offset, num)
 }
 
-
 func DrawIndexedArray(num int, offset int, indices []uint32) {
 	gosigl.DrawElements(num, offset, indices)
 }
@@ -279,7 +278,7 @@ func CreateEmptyInstanceBuffer(maxInstances int, floatsPerInstance int) uint32 {
 	gl.BindBuffer(gl.ARRAY_BUFFER, vbo)
 
 	// Allocate buffer with max capacity (no data uploaded yet)
-	sizeInBytes := maxInstances * floatsPerInstance * 4 // 4 bytes per float
+	sizeInBytes := maxInstances * floatsPerInstance * 4               // 4 bytes per float
 	gl.BufferData(gl.ARRAY_BUFFER, sizeInBytes, nil, gl.DYNAMIC_DRAW) // nil = allocate only
 
 	return vbo
