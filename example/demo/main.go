@@ -8,16 +8,19 @@ import (
 	"github.com/galaco/kero"
 	"github.com/galaco/kero/framework/console"
 	"github.com/galaco/kero/framework/debug"
+	"github.com/galaco/kero/framework/filesystem"
 	"github.com/galaco/kero/framework/graphics/adapter"
 	"github.com/galaco/kero/framework/input"
 	"github.com/galaco/kero/framework/window"
 )
 
 func main() {
-	gameDirectoryPtr := flag.String("game", "", "Path to the root game directory")
+	gameFlag := flag.String("game", "", "The game to run: the path of its game directory (the one holding gameinfo.txt), "+
+		"or the directory name or Steam app ID of a game installed with Steam, such as cstrike, tf or 240")
 	flag.Parse()
-	if *gameDirectoryPtr == "" {
-		panic("No game directory specified. Please run with the flag -game=\"<gameDir>\"")
+	gameDirectory, err := filesystem.ResolveGameDir(*gameFlag)
+	if err != nil {
+		log.Fatalf("-game: %v", err)
 	}
 
 	runtime.LockOSThread()
@@ -43,7 +46,7 @@ func main() {
 	// Start (filesystem init happens inside Start now)
 	keroImpl := kero.NewKero()
 	keroImpl.RegisterGameDefinitions(game)
-	if err := keroImpl.Start(*gameDirectoryPtr); err != nil {
+	if err := keroImpl.Start(gameDirectory); err != nil {
 		panic(err)
 	}
 }

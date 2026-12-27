@@ -50,10 +50,15 @@ game installation or a display.
 First, you will need to have a source engine game installed, unless you are loading a map that has all its content
 bspzipped.
 
-* Run the built executable with this flag: `-game="<GameDir>/<ContentDir>"`, where `<GameDir>` is the root directory
-of the game, and `<ContentDir>` is the sub-folder where the game content is located (e.g. `cstrike`, `hl2`, `csgo` etc).
-For example, a default Counterstrike: Source installation would be specified like this:
-`-game="C:\Program Files (x86)\Steam\Steamapps\common\Counterstrike Source\cstrike"`
+* Run the built executable with the `-game` flag, naming a game installed with Steam by its content directory or
+Steam app ID, e.g. `-game=cstrike`, `-game=tf` or `-game=240`. Kero finds it in your Steam libraries. Run without
+`-game` to list the games it finds.
+* Or give the path of the content directory, the one holding `gameinfo.txt`:
+`-game="<GameDir>/<ContentDir>"`, where `<GameDir>` is the root directory of the game, and `<ContentDir>` is the
+sub-folder where the game content is located (e.g. `cstrike`, `hl2`, `csgo` etc). For example, a default
+Counterstrike: Source installation would be specified like this:
+`-game="C:\Program Files (x86)\Steam\Steamapps\common\Counterstrike Source\cstrike"`. Use a path for games
+installed outside Steam's default folders: Steam is looked for there, not in the Windows registry.
 * Load a map with the menu's `Open map` button, or with the `map <mapname>` console command (e.g. `map de_dust2`).
 * Press `Esc` to switch between controlling the player and using the menus.
 
