@@ -22,10 +22,6 @@ concurrency:
 env:
   # Use exactly the Go that setup-go installed, never a toolchain go.mod asks for.
   GOTOOLCHAIN: local
-  # renovate: datasource=go depName=honnef.co/go/tools
-  STATICCHECK_VERSION: v0.8.2
-  # renovate: datasource=go depName=golang.org/x/vuln
-  GOVULNCHECK_VERSION: v1.11.0
   # Bullet for physics, and the OpenGL and X11 headers GLFW needs.
   APT_PACKAGES: >-
     libbullet-dev libgl1-mesa-dev libgtk-3-dev libxi-dev libxcursor-dev
@@ -64,7 +60,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # oldstable, as in the libraries: tools/go.mod needs a newer Go than
+          # kero's go line, and staticcheck can lag a new Go release by weeks.
+          go-version: oldstable
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
       - name: Install system libraries
         run: |
           sudo apt-get update
@@ -81,7 +82,9 @@ jobs:
       - name: go.mod is tidy
         run: go mod tidy -diff
       - run: go vet ./...
+      # staticcheck and govulncheck are pinned in tools/go.mod, which Dependabot
+      # updates.
       - name: staticcheck
-        run: go run "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}" ./...
+        run: go tool -modfile=tools/go.mod staticcheck ./...
       - name: govulncheck
-        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+        run: go tool -modfile=tools/go.mod govulncheck ./...

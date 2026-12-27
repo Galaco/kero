@@ -1,0 +1,27 @@
+# Dependency updates, checked weekly: the Go modules (the module's own and the
+# CI lint tools pinned in tools/go.mod) and the GitHub Actions the workflow
+# uses. Minor and patch releases come together in one pull request per
+# ecosystem; a major release gets a pull request of its own.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories:
+      - /
+      - /tools
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      go:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ['*']
+        update-types: [minor, patch]
