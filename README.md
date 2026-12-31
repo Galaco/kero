@@ -1,5 +1,4 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/galaco/kero.svg)](https://pkg.go.dev/github.com/galaco/kero)
-[![Go report card](https://goreportcard.com/badge/github.com/galaco/kero)](https://goreportcard.com/report/github.com/galaco/kero)
 [![CI](https://github.com/galaco/kero/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/galaco/kero/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Galaco/kero/branch/dev/graph/badge.svg)](https://codecov.io/gh/Galaco/kero)
 
@@ -23,7 +22,7 @@
 
 
 <p align="center">
-  <img width="100%" height="auto" src="https://raw.githubusercontent.com/Galaco/kero/dev/.github/readme/de_dust2.gif">
+  <img width="100%" height="auto" src="https://raw.githubusercontent.com/Galaco/kero/dev/.github/readme/de_dust2.webp">
 </p>
 
 ## Building
